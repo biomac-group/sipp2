@@ -494,7 +494,7 @@ function HomePage() {
           <Card variant="outlined" sx={{ height: "100%" }}>
             <CardContent>
               <Typography variant="h6" fontWeight={600} gutterBottom>
-                Picture + OpenSim
+                Picture + OpenSim (SIPP)
               </Typography>
 
               <Typography variant="body2" color="text.secondary">
@@ -510,53 +510,22 @@ function HomePage() {
         <Grid item xs={12} md={6}>
           <Card variant="outlined" sx={{ height: "100%" }}>
             <CardContent>
-              <Typography variant="h6" fontWeight={600} gutterBottom>
-                SMPL + OpenSim
-              </Typography>
-
-              <Typography variant="body2" color="text.secondary">
-                Upload an existing SMPL body model together with an OpenSim
-                model. Image reconstruction is skipped and the SMPL model is
-                processed directly through HIT, SKEL, BSIP estimation and
-                OpenSim personalization.
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-
-        <Grid item xs={12} md={6}>
-          <Card variant="outlined" sx={{ height: "100%" }}>
-            <CardContent>
-              <Typography variant="h6" fontWeight={600} gutterBottom>
-                SMPL only
-              </Typography>
-
-              <Typography variant="body2" color="text.secondary">
-                Upload an SMPL .pkl or .npz body model. The generic OpenSim model is scaled directly to anatomical markers on the SMPL body surface. HIT and SKEL are not used.
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-      
-        <Grid item xs={12} md={6}>
-          <Card variant="outlined" sx={{ height: "100%" }}>
-            <CardContent>
               <Typography
                 variant="h6"
                 fontWeight={600}
                 gutterBottom
               >
-                Picture only
+                Picture + scaled generic model (SIPP)
               </Typography>
 
               <Typography
                 variant="body2"
                 color="text.secondary"
               >
-                Upload one front-view full-body picture. SAM3D reconstructs
-                the SMPL body surface, then the generic OpenSim model is
-                scaled directly to anatomical surface markers. HIT and SKEL
-                are not used.
+                Upload one full-body picture. SAM3D reconstructs the body,
+                the generic OpenSim model is scaled to anatomical markers on
+                it, and SIPP writes the personalized segment inertial
+                parameters into it. No OpenSim model upload needed.
               </Typography>
             </CardContent>
           </Card>
@@ -2301,7 +2270,7 @@ function BenchmarkPage() {
 
 export default function App() {
   const [activePage, setActivePage] = useState<Page>("home");
-  const [mode, setMode] = useState<Mode>("SMPL_OPENSIM");
+  const [mode, setMode] = useState<Mode>("PICTURE_DIRECT_OPENSIM");
   const [gender, setGender] = useState<Gender>("female");
   const [bodyMassKg, setBodyMassKg] = useState("70");
   const [heightM, setHeightM] = useState("1.70");
@@ -2550,36 +2519,12 @@ const canSubmit = useMemo(() => {
                           setSubmitError("");
                         }}
                       >
-                        <MenuItem value="SMPL_OPENSIM">
-                          {modeLabels.SMPL_OPENSIM}
-                        </MenuItem>
-
-                        <MenuItem
-                          value="PICTURE_OPENSIM"
-                          disabled={!pictureAvailable}
-                        >
-                          {modeLabels.PICTURE_OPENSIM}
-                          {pictureCaps && !pictureAvailable
-                            ? " (not available on this server)"
-                            : pictureCaps?.device === "cpu"
-                              ? " (CPU only: slow)"
-                              : ""}
-                        </MenuItem>
-
-                        <MenuItem value="SMPL_DIRECT_OPENSIM">
-                          {modeLabels.SMPL_DIRECT_OPENSIM}
-                        </MenuItem>
-
-                        <MenuItem
-                          value="PICTURE_DIRECT_OPENSIM"
-                          disabled={!pictureAvailable}
-                        >
+                        <MenuItem value="PICTURE_DIRECT_OPENSIM">
                           {modeLabels.PICTURE_DIRECT_OPENSIM}
-                          {pictureCaps && !pictureAvailable
-                            ? " (not available on this server)"
-                            : pictureCaps?.device === "cpu"
-                              ? " (CPU only: slow)"
-                              : ""}
+                        </MenuItem>
+
+                        <MenuItem value="PICTURE_OPENSIM">
+                          {modeLabels.PICTURE_OPENSIM}
                         </MenuItem>
                       </Select>
                     </FormControl>
@@ -2590,14 +2535,6 @@ const canSubmit = useMemo(() => {
                         {pictureCaps.state === "downloading"
                           ? "The picture service is still downloading its model weights; try again in a few minutes."
                           : pictureCaps.message}
-                      </Alert>
-                    )}
-
-                    {pictureMode && pictureAvailable && pictureCaps?.device === "cpu" && (
-                      <Alert severity="info">
-                        This server has no GPU, so the image reconstruction
-                        (SAM3D and MHR-to-SMPL) runs on the CPU. It works, but
-                        it is slow: expect 10 minutes or more for this step.
                       </Alert>
                     )}
 

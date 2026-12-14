@@ -97,7 +97,7 @@ Listening on sipp_jobs
 
 before concluding that queue processing is broken.
 
-## 6. Picture modes are greyed out / "Picture modes are not set up on this server"
+## 6. "Picture modes are unavailable on this server"
 
 The page asks the backend (`/api/capabilities`) whether the picture service is ready. Check:
 

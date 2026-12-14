@@ -4,7 +4,7 @@ Turns an SMPL body model or a single photo into a personalised OpenSim model wit
 
 ## Setup
 
-You need Linux with Docker (Compose v2.30+), `git`, `git-lfs`, Python 3 and about 40 GB of free disk space. An NVIDIA GPU is optional, but needed for the Picture modes.
+You need Linux with Docker (Compose v2.30+), `git`, `git-lfs`, Python 3 and about 40 GB of free disk space, and an NVIDIA GPU with the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
 
 **1. Clone**
 
@@ -20,7 +20,7 @@ git lfs pull
 - SKEL: [skel.is.tue.mpg.de](https://skel.is.tue.mpg.de) (`skel_models_v1.1.zip`)
 - HIT: [hit.is.tue.mpg.de](https://hit.is.tue.mpg.de) → pretrained models
 - SOMA: [gvv-assets.mpi-inf.mpg.de/soma](https://gvv-assets.mpi-inf.mpg.de/soma) → SKIM dataset (only subject S1 is used)
-- Optional, for the Picture modes (NVIDIA GPU): [SAM 3D Body](https://huggingface.co/facebook/sam-3d-body-dinov3) into `assets/sam-3d-body-dinov3/`
+- SAM 3D Body: [huggingface.co/facebook/sam-3d-body-dinov3](https://huggingface.co/facebook/sam-3d-body-dinov3) (request access) into `assets/sam-3d-body-dinov3/`
 
 **3. Set up**
 
@@ -36,7 +36,7 @@ docker compose up -d --build
 
 Then open <http://localhost:8080>. The first build takes 20–40 minutes.
 
-For details, optional parts, running without a GPU and everyday use, see [docs/SETUP.md](docs/SETUP.md). If something goes wrong, see [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+For details, optional parts and everyday use, see [docs/SETUP.md](docs/SETUP.md). If something goes wrong, see [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ## More
 
@@ -82,9 +82,9 @@ SIPP Web builds on third-party models and code whose licences or authors ask for
 - cite **SMPL**: Loper et al., "SMPL: A Skinned Multi-Person Linear Model", SIGGRAPH Asia 2015 ([citation](https://smpl.is.tue.mpg.de/modellicense.html)), as its licence requires;
 - cite **SKEL**: Keller et al., "From Skin to Skeleton: Towards Biomechanically Accurate 3D Digital Humans", SIGGRAPH Asia 2023 ([citation](https://skel.is.tue.mpg.de/license.html)), as its licence requires;
 - cite **SOMA**: Alvarado et al., "SOMA: From Surface Observations to Muscle Anatomy", ECCV 2026 ([citation](https://github.com/edualvarado/SOMA#citation)), when the SOMA tissue model is used;
-- acknowledge **SAM 3D Body** ([repository](https://github.com/facebookresearch/sam-3d-body)) for the picture modes, as the SAM License requires.
+- acknowledge **SAM 3D Body** ([repository](https://github.com/facebookresearch/sam-3d-body)) as the SAM License requires.
 
-Please also cite, as good scientific practice, [HIT](https://github.com/MarilynKeller/HIT) (when the HIT tissue model is used), [MHR](https://github.com/facebookresearch/MHR) and [MoGe](https://github.com/microsoft/MoGe) (picture modes), and [OpenSim](https://simtk.org/projects/opensim).
+Please also cite, as good scientific practice, [HIT](https://github.com/MarilynKeller/HIT) (when the HIT tissue model is used), [MHR](https://github.com/facebookresearch/MHR) and [MoGe](https://github.com/microsoft/MoGe), and [OpenSim](https://simtk.org/projects/opensim).
 
 ## Licence
 

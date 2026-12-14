@@ -14,7 +14,7 @@ Licence summaries below are for orientation only; the licence text on each proje
 | SMPL-Fitting code + pyTorchChamferDistance submodule | <https://github.com/gambimar/SMPL-Fitting> (fork of DavidBoja/SMPL-Fitting), pinned commit | `reference/SMPL-Fitting/` (cloned by `setup.py`) | SMPL/Picture + OpenSim |
 | HIT pretrained models | <https://hit.is.tue.mpg.de> (register) → *Download* tab, pretrained `hit_male` / `hit_female` | `reference/HIT/pretrained/` | HIT tissue model |
 | SOMA anatomy, subject S1 of the SKIM dataset | <https://gvv-assets.mpi-inf.mpg.de/soma> (register) → SKIM dataset; see [SOMA S1](#soma-s1) | stays in `assets/` (the S1 folder; a zip or tar is unpacked to `assets/soma_s1/`) (`SOMA_S1_HOST_DIR`), mounted at `/data/soma_s1` | SOMA tissue model (optional) |
-| SAM 3D Body checkpoint | <https://huggingface.co/facebook/sam-3d-body-dinov3> (gated: request access) | stays in `assets/sam-3d-body-dinov3/` (`SAM3D_CHECKPOINT_HOST_DIR`), mounted into the `picture` container | Picture modes |
+| SAM 3D Body checkpoint | <https://huggingface.co/facebook/sam-3d-body-dinov3> (gated: request access) | stays in `assets/sam-3d-body-dinov3/` (`SAM3D_CHECKPOINT_HOST_DIR`), mounted into the `picture` container | everything (required) |
 | SAM 3D Body, MHR, MoGe, Detectron2 code | GitHub, pinned commits in `picture/Dockerfile` | inside the `picture` image | Picture modes |
 | MHR model assets | MHR GitHub release v1.2.2 (Apache-2.0) | inside the `picture` image | Picture modes |
 | ViTDet person detector, MoGe-2 depth model weights | downloaded by the `picture` service on first start | Docker volume `picture_cache` | Picture modes |
@@ -30,7 +30,7 @@ Requirements on the host: `git`, Python ≥ 3.8 (standard library only), and Git
    - `SMPL_python_v.1.1.0.zip` (SMPL website, *SMPL for Python* → version 1.1.0, the one with male, female **and neutral** models);
    - `skel_models_v1.1.zip` (SKEL website);
    - the HIT pretrained models (HIT website, *Download* tab), as a zip or as a folder that contains `hit_male/` and `hit_female/`, each with `config.yaml` and `ckpts/*.ckpt`;
-   - optionally the SAM 3D Body checkpoint, as the folder `sam-3d-body-dinov3/` (`model.ckpt`, `model_config.yaml`, `assets/mhr_model.pt`);
+   - the SAM 3D Body checkpoint, as the folder `sam-3d-body-dinov3/` (`model.ckpt`, `model_config.yaml`, `assets/mhr_model.pt`);
    - the SKIM dataset for the SOMA tissue model (below), as downloaded or unpacked.
 
 2. Run:
@@ -42,7 +42,7 @@ Requirements on the host: `git`, Python ≥ 3.8 (standard library only), and Git
    This finds the downloads in `assets/` by their content and runs `fetch-code`, `install`, `configure` and `check`. Every step can be re-run, and each is also available on its own (`python3 scripts/setup.py check`, ...). Files kept outside `assets/` can be named explicitly: `--smpl`, `--skel` and `--hit-pretrained` accept a `.zip` or an unpacked folder; `SOMA_S1_HOST_DIR` and `SAM3D_CHECKPOINT_HOST_DIR` can be set in `.env`.
 
 3. Read the check at the end. `[FAIL]` lines must be fixed before the worker can run. `[WARN]` lines need a look:
-   - **missing** (SOMA, SAM 3D Body): that optional part is off;
+   - **missing** (SOMA): SOMA jobs fail; HIT works;
    - **checksum differs from the validated file:** you have a different release of a model than the one the pipeline was validated with;
    - **not readable by this user:** the folder belongs to another account. Docker may still be able to read it.
 

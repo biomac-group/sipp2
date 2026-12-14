@@ -525,7 +525,7 @@ def discover() -> dict[str, Path]:
 
 
 # --------------------------------------------------------------------------
-# configure: write .env (GPU or CPU, which optional services)
+# configure: write .env (GPU or CPU)
 # --------------------------------------------------------------------------
 def read_env() -> dict[str, str]:
     values: dict[str, str] = {}
@@ -599,17 +599,13 @@ def configure(args: argparse.Namespace, found: dict[str, Path] | None = None) ->
         "docker-compose.yml:docker-compose.gpu.yml" if use_gpu else "docker-compose.yml"
     )
 
-    sam3d = found["sam3d"] if "sam3d" in found else sam3d_dir()
-    # SAM 3D Body only runs on CUDA.
-    picture = use_gpu and all((sam3d / rel).is_file() for rel in SAM3D_REQUIRED)
-    updates["COMPOSE_PROFILES"] = "server,picture" if picture else "server"
+    # The page offers only the Picture modes, so the picture service always runs.
+    # Without a GPU or checkpoint it starts anyway and the page says what is missing.
+    updates["COMPOSE_PROFILES"] = "server,picture"
 
     set_env(updates)
     info("  GPU: " + ("yes, jobs run on the NVIDIA GPU" if use_gpu
-                       else "no, everything runs on the CPU (slower)"))
-    info("  Picture modes: " + ("on" if picture
-                                 else "off (needs an NVIDIA GPU)" if not use_gpu
-                                 else "off (no SAM 3D Body checkpoint; see docs/SETUP.md)"))
+                       else "NO: the Picture modes need an NVIDIA GPU (SAM 3D Body runs only on CUDA)"))
 
 
 # --------------------------------------------------------------------------
@@ -732,7 +728,7 @@ def check(args: argparse.Namespace) -> int:
     if soma_state == "denied":
         rep.warn(str(soma), "not readable by this user, so not verified; Docker may still read it")
     elif soma_state != "dir":
-        rep.warn(str(soma), "missing: SOMA jobs will fail; HIT, no-tissue and SMPL/Picture-only modes still work")
+        rep.warn(str(soma), "missing: SOMA jobs will fail; HIT and no-tissue jobs still work")
     else:
         for rel in SOMA_REQUIRED:
             if rel == SOMA_MODIFIED_SKIN and probe(soma / rel) == "missing":
@@ -742,16 +738,21 @@ def check(args: argparse.Namespace) -> int:
             rep.file(soma / rel, rel, f"soma/{rel}")
 
     sam3d = sam3d_dir()
-    print(f"SAM 3D Body checkpoint (SAM3D_CHECKPOINT_HOST_DIR = {sam3d}); needed for the Picture modes")
+    print(f"SAM 3D Body checkpoint (SAM3D_CHECKPOINT_HOST_DIR = {sam3d}); required")
     if probe(sam3d) != "dir":
-        rep.warn(str(sam3d), "missing: Picture modes are switched off; all other modes work")
+        rep.error(str(sam3d), "missing: no job can run without it, see docs/SETUP.md")
     else:
-        missing = [rel for rel in SAM3D_REQUIRED if not (sam3d / rel).is_file()]
         for rel in SAM3D_REQUIRED:
-            if rel in missing:
-                rep.warn(rel, "missing: Picture modes stay off until the download is complete")
+            if not (sam3d / rel).is_file():
+                rep.error(rel, "missing: the SAM 3D Body download is incomplete")
             else:
                 rep.file(sam3d / rel, rel)
+
+    print("NVIDIA GPU; required (SAM 3D Body runs only on CUDA)")
+    if "docker-compose.gpu.yml" in read_env().get("COMPOSE_FILE", ""):
+        rep.line("ok", "GPU enabled in .env (COMPOSE_FILE)")
+    else:
+        rep.error("COMPOSE_FILE in .env", "GPU not enabled: run 'configure' on a host with an NVIDIA GPU, or '--gpu yes'")
 
     print()
     if rep.errors:
@@ -791,7 +792,7 @@ def main() -> None:
 
     sub.add_parser("fetch-code", help="clone SKEL and SMPL-Fitting at the pinned commits")
     add_install_args(sub.add_parser("install", help="copy downloaded model files into place"))
-    add_configure_args(sub.add_parser("configure", help="write .env: GPU or CPU, Picture modes on or off"))
+    add_configure_args(sub.add_parser("configure", help="write .env: GPU or CPU"))
     add_check_args(sub.add_parser("check", help="verify that everything is in place"))
 
     # No command: everything. The same options are accepted at the top level.

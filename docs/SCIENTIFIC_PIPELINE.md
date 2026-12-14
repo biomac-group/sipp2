@@ -4,6 +4,8 @@ This document describes the processing implemented by the current SIPP Web Appli
 
 ## 1. Supported workflows
 
+The web page offers only the two Picture modes: *Picture + scaled generic model (SIPP)* (the default) and *Picture + OpenSim (SIPP)*. The SMPL modes below are still implemented in the backend and worker, but the page no longer offers them.
+
 ### Picture + OpenSim (SIPP)
 
 ```text
