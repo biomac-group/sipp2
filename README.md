@@ -9,8 +9,8 @@ You need Linux with Docker (Compose v2.30+), `git`, `git-lfs`, Python 3 and abou
 **1. Clone**
 
 ```bash
-git clone https://github.com/biomac-group/sipp-webapp.git
-cd sipp-webapp
+git clone https://github.com/biomac-group/sipp2.git
+cd sipp2
 git lfs pull
 ```
 
@@ -40,6 +40,7 @@ For details, optional parts and everyday use, see [docs/SETUP.md](docs/SETUP.md)
 
 ## More
 
+- [Results](docs/RESULTS.md): SIPP 2 vs SIPP, and where to take the picture from
 - [Scientific pipeline](docs/SCIENTIFIC_PIPELINE.md): what the modes do
 - [External assets](docs/EXTERNAL_ASSETS.md): downloads, licences, pinned versions
 - [Architecture](docs/ARCHITECTURE.md) and [Development](docs/DEVELOPMENT.md)
