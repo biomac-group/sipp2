@@ -2,7 +2,7 @@ services:
   nginx:
     image: nginx:1.27-alpine
     ports:
-      - "8080:80"
+      - "${SIPP_PORT:-8080}:80"
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
@@ -45,7 +45,7 @@ services:
       - "yes"
     ports:
       # Needed by the native Mac worker. This remains localhost-only.
-      - "127.0.0.1:6379:6379"
+      - "127.0.0.1:${SIPP_REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
     healthcheck:

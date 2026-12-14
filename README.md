@@ -35,6 +35,13 @@ docker compose up -d --build
 
 Then open <http://localhost:8080>. The first build takes 20–40 minutes.
 
+To use another port, for example because port 8080 is taken, set `SIPP_PORT` in `.env` and restart with `docker compose up -d`:
+
+```bash
+SIPP_PORT=8081         # the page is then at http://localhost:8081
+SIPP_REDIS_PORT=6380   # only if 6379 is taken too, e.g. by a second copy of SIPP Web
+```
+
 For details, optional parts and everyday use, see [docs/SETUP.md](docs/SETUP.md). If something goes wrong, see [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ## More
