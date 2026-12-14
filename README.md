@@ -19,8 +19,7 @@ git lfs pull
 - SMPL: [smpl.is.tue.mpg.de](https://smpl.is.tue.mpg.de) → *SMPL for Python* v1.1.0 (`SMPL_python_v.1.1.0.zip`)
 - SKEL: [skel.is.tue.mpg.de](https://skel.is.tue.mpg.de) (`skel_models_v1.1.zip`)
 - HIT: [hit.is.tue.mpg.de](https://hit.is.tue.mpg.de) → pretrained models
-- SOMA: [gvv-assets.mpi-inf.mpg.de/soma](https://gvv-assets.mpi-inf.mpg.de/soma) → SKIM dataset (only subject S1 is used)
-- SAM 3D Body: [huggingface.co/facebook/sam-3d-body-dinov3](https://huggingface.co/facebook/sam-3d-body-dinov3) (request access) into `assets/sam-3d-body-dinov3/`
+- SAM 3D Body: [huggingface.co/facebook/sam-3d-body-dinov3](https://huggingface.co/facebook/sam-3d-body-dinov3) (request access) into `assets/sam-3d-body-dinov3/`. If you struggle with the Hugging Face download, just copy all the files from the `sam-3d-body-dinov3` folder into `assets`.
 
 **3. Set up**
 

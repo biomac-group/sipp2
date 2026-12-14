@@ -486,9 +486,15 @@ def gather_loose_sam3d_files() -> None:
     """Files of the SAM 3D Body download put directly into assets/: move them
     into assets/sam-3d-body-dinov3/, where the picture service expects them."""
     target = ROOT / DEFAULT_SAM3D_DIR
+    # mhr_model.pt belongs in an assets/ subfolder; accept it without that folder too.
+    flat_mhr = target / "mhr_model.pt"
+    if flat_mhr.is_file() and not (target / "assets" / "mhr_model.pt").exists():
+        (target / "assets").mkdir(exist_ok=True)
+        flat_mhr.rename(target / "assets" / "mhr_model.pt")
+        info(f"  moved {flat_mhr.relative_to(ROOT)} -> {(target / 'assets' / 'mhr_model.pt').relative_to(ROOT)}")
     loose = [ASSETS / name for name in ("model.ckpt", "model_config.yaml", "mhr_model.pt", "LICENSE")]
     loose += [ASSETS / "assets" / "mhr_model.pt"]
-    if not any(p.is_file() for p in loose[:2]) and not (ASSETS / "assets" / "mhr_model.pt").is_file():
+    if not any(p.is_file() for p in loose[:3] + loose[4:]):
         return
     for src in loose:
         if not src.is_file():
@@ -499,6 +505,19 @@ def gather_loose_sam3d_files() -> None:
         dst.parent.mkdir(parents=True, exist_ok=True)
         src.rename(dst)
         info(f"  moved {src.relative_to(ROOT)} -> {dst.relative_to(ROOT)}")
+    # The rest of a Hugging Face download: its model card (which replaced this
+    # folder's own README.md), .gitattributes and the hf download cache.
+    card = ASSETS / "README.md"
+    if card.is_file() and not card.read_text(encoding="utf-8", errors="replace").startswith("# assets/"):
+        card.rename(target / "README.md")
+        restored = subprocess.run(["git", "-C", str(ROOT), "checkout", "--", "assets/README.md"],
+                                  capture_output=True).returncode == 0
+        info("  moved the SAM 3D Body model card out of assets/README.md"
+             + (" and restored the original" if restored else ""))
+    for name in (".gitattributes", ".cache"):
+        src = ASSETS / name
+        if src.exists() and not (target / name).exists():
+            src.rename(target / name)
     leftover = ASSETS / "assets"
     if leftover.is_dir() and not any(leftover.iterdir()):
         leftover.rmdir()
