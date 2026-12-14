@@ -1,0 +1,53 @@
+cff-version: 1.2.0
+message: "If you use SIPP Web, please cite this repository and the original SIPP paper."
+type: software
+title: "SIPP 2.0: Personalized musculoskeletal models from monocular images"
+authors:
+  - family-names: Gambietz
+    given-names: Markus
+  - family-names: Shams
+    given-names: Muntaha
+  - family-names: Koelewijn
+    given-names: Anne D.
+repository-code: "https://github.com/biomac-group/sipp-webapp"
+url: "https://github.com/biomac-group/sipp-webapp"
+license: MIT
+references:
+  - type: article
+    title: "From body hulls to musculoskeletal models: Personalized inertial parameter estimation"
+    authors:
+      - family-names: Gambietz
+        given-names: Markus
+      - family-names: Azam
+        given-names: Putri Qistina
+      - family-names: Amon
+        given-names: Philipp
+      - family-names: Wechsler
+        given-names: Iris
+      - family-names: Hille
+        given-names: Eva Maria
+      - family-names: Menzel
+        given-names: Timo
+      - family-names: Ott
+        given-names: Tabea
+      - family-names: Botsch
+        given-names: Mario
+      - family-names: Braun
+        given-names: Matthias
+      - family-names: Miehling
+        given-names: Jörg
+      - family-names: McMahon
+        given-names: Katie L.
+      - family-names: Koelewijn
+        given-names: Anne D.
+    journal: "PLOS ONE"
+    publisher:
+      name: "Public Library of Science"
+    year: 2026
+    month: 6
+    volume: 21
+    issue: 6
+    start: 1
+    end: 18
+    doi: "10.1371/journal.pone.0349886"
+    url: "https://doi.org/10.1371/journal.pone.0349886"

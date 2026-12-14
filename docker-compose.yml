@@ -1,0 +1,147 @@
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      frontend:
+        condition: service_started
+      backend:
+        condition: service_started
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+    depends_on:
+      backend:
+        condition: service_started
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+    env_file:
+      - .env
+    environment:
+      JOBS_DIR: /data/jobs
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - ./jobs_runtime:/data/jobs
+      # Read-only: the backend only reads the picture service's status file.
+      - ./gpu_runtime:/gpu_runtime:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+    ports:
+      # Needed by the native Mac worker. This remains localhost-only.
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  worker:
+    profiles: ["server"]
+    image: sipp-worker:latest
+    # GPU access and the CUDA device settings are in docker-compose.gpu.yml.
+    build:
+      context: ./worker
+    command: ["sh", "/app/start_worker.sh"]
+    env_file:
+      - .env
+    environment:
+      JOBS_DIR: /data/jobs
+      REFERENCE_DIR: /data/reference
+      SIPP_REPO_DIR: /data/reference
+      HIT_DIR: /data/reference/HIT
+      SKEL_DIR: /data/reference/SKEL
+      SMPL_FITTING_DIR: /data/reference/SMPL-Fitting
+      SOMA_S1_DIR: /data/soma_s1
+      SMPLX_MODELS_PATH: /data/reference/SMPL-Fitting/data/body_models
+      SMPL_FITTING_BODY_MODELS_DIR: /data/reference/SMPL-Fitting/data/body_models
+      SMPL_FITTING_PRIOR_DIR: /data/reference/SMPL-Fitting/data/prior
+      HIT_PYTHON: /usr/local/bin/python
+      SMPL_FITTING_PYTHON: /opt/smpl-fitting-env/bin/python
+      OPENSIM_PYTHON: /opt/opensim-env/bin/python
+      BLENDER_EXECUTABLE: /usr/bin/blender
+      BLENDER_SITE_DIR: /app/blender_site
+      BLENDER_EXTRA_PYTHONPATH: /app/vendor:/app
+      REDIS_URL: redis://redis:6379/0
+      QUEUE_NAME: sipp_jobs
+      REAL_SIPP_ENABLED: "true"
+      USE_BLENDER_FOR_BSIP: "true"
+    volumes:
+      - ./jobs_runtime:/data/jobs
+      - ./reference:/data/reference:ro
+      # Host locations of external data, set in .env (see .env.example).
+      - ${SOMA_S1_HOST_DIR:-./assets/soma_s1}:/data/soma_s1:ro
+      - ./gpu_runtime:/gpu_runtime
+      - ${MRIGAIT_HOST_DIR:-./external/mrigait_empkins}:/data/mrigait_empkins:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  # Picture modes: image -> SAM 3D Body -> MHR -> SMPL. Optional; enabled by
+  # the "picture" profile once the SAM 3D Body checkpoint is in place.
+  picture:
+    profiles: ["picture"]
+    image: sipp-picture:latest
+    build:
+      context: ./picture
+    environment:
+      JOBS_DIR: /data/jobs
+      GPU_RUNTIME_DIR: /gpu_runtime
+      SAM3D_CHECKPOINT_DIR: /checkpoints
+      SMPL_DIR: /smpl
+    volumes:
+      - ./jobs_runtime:/data/jobs:ro
+      - ./gpu_runtime:/gpu_runtime
+      - ${SAM3D_CHECKPOINT_HOST_DIR:-./assets/sam-3d-body-dinov3}:/checkpoints:ro
+      - ./reference/SMPL-Fitting/data/body_models/smpl:/smpl:ro
+      # Detector and depth-model weights, downloaded on first start.
+      - picture_cache:/cache
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  cleanup:
+    profiles: ["server"]
+    image: sipp-worker:latest
+    command: ["python", "cleanup.py"]
+    env_file:
+      - .env
+    environment:
+      JOBS_DIR: /data/jobs
+      REDIS_URL: redis://redis:6379/0
+      RETENTION_DAYS: "14"
+      CLEANUP_INTERVAL_SECONDS: "3600"
+    volumes:
+      - ./jobs_runtime:/data/jobs
+    depends_on:
+      worker:
+        condition: service_started
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+volumes:
+  redis_data:
+  picture_cache:

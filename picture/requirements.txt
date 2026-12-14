@@ -1,0 +1,39 @@
+# SAM 3D Body inference (from its INSTALL.md, without training-only packages)
+numpy<2.3
+opencv-python-headless
+pytorch-lightning
+pyrender==0.1.45
+# pyrender imports its viewer at import time; pyglet 2 then needs an X server.
+pyglet<2
+yacs
+scikit-image
+einops
+timm
+dill
+pandas
+rich
+hydra-core
+pyrootutils
+webdataset
+networkx==3.2.1
+roma
+joblib
+loguru
+optree
+fvcore
+iopath
+pycocotools
+braceexpand
+cloudpickle
+omegaconf
+huggingface_hub
+# MHR and its SMPL conversion tool
+# PyMomentum with its solver (pymomentum.solver) for the conversion tool;
+# this build requires torch 2.8.
+pymomentum-core==0.1.115.post0
+pymomentum-cpu==0.1.115.post0
+smplx==0.1.28
+scipy
+scikit-learn
+tqdm
+trimesh>=4.8.3,<5

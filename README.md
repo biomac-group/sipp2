@@ -1,0 +1,91 @@
+# SIPP Web
+
+Turns an SMPL body model or a single photo into a personalised OpenSim model with shape-based segment inertial parameters ([SIPP](https://github.com/gambimar/sipp)).
+
+## Setup
+
+You need Linux with Docker (Compose v2.30+), `git`, `git-lfs`, Python 3 and about 40 GB of free disk space. An NVIDIA GPU is optional, but needed for the Picture modes.
+
+**1. Clone**
+
+```bash
+git clone https://github.com/biomac-group/sipp-webapp.git
+cd sipp-webapp
+git lfs pull
+```
+
+**2. Download the models into `assets/`.** Each needs a free registration; keep the zips as they are.
+
+- SMPL: [smpl.is.tue.mpg.de](https://smpl.is.tue.mpg.de) → *SMPL for Python* v1.1.0 (`SMPL_python_v.1.1.0.zip`)
+- SKEL: [skel.is.tue.mpg.de](https://skel.is.tue.mpg.de) (`skel_models_v1.1.zip`)
+- HIT: [hit.is.tue.mpg.de](https://hit.is.tue.mpg.de) → pretrained models
+- SOMA: [gvv-assets.mpi-inf.mpg.de/soma](https://gvv-assets.mpi-inf.mpg.de/soma) → SKIM dataset (only subject S1 is used)
+- Optional, for the Picture modes (NVIDIA GPU): [SAM 3D Body](https://huggingface.co/facebook/sam-3d-body-dinov3) into `assets/sam-3d-body-dinov3/`
+
+**3. Set up**
+
+```bash
+python3 scripts/setup.py
+```
+
+**4. Start**
+
+```bash
+docker compose up -d --build
+```
+
+Then open <http://localhost:8080>. The first build takes 20–40 minutes.
+
+For details, optional parts, running without a GPU and everyday use, see [docs/SETUP.md](docs/SETUP.md). If something goes wrong, see [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+
+## More
+
+- [Scientific pipeline](docs/SCIENTIFIC_PIPELINE.md): what the modes do
+- [External assets](docs/EXTERNAL_ASSETS.md): downloads, licences, pinned versions
+- [Architecture](docs/ARCHITECTURE.md) and [Development](docs/DEVELOPMENT.md)
+
+## Citation
+
+If you use SIPP Web, please cite this repository and the original SIPP paper.
+
+This repository:
+
+```bibtex
+@software{gambietz2026sipp2,
+    author = {Gambietz, Markus and Shams, Muntaha and Koelewijn, Anne D.},
+    title = {{SIPP} 2.0: Personalized musculoskeletal models from monocular images},
+    year = {2026},
+    url = {https://github.com/biomac-group/sipp-webapp},
+}
+```
+
+The original SIPP paper:
+
+```bibtex
+@article{10.1371/journal.pone.0349886,
+    doi = {10.1371/journal.pone.0349886},
+    author = {Gambietz, Markus AND Azam, Putri Qistina AND Amon, Philipp AND Wechsler, Iris AND Hille, Eva Maria AND Menzel, Timo AND Ott, Tabea AND Botsch, Mario AND Braun, Matthias AND Miehling, Jörg AND McMahon, Katie L. AND Koelewijn, Anne D.},
+    journal = {PLOS ONE},
+    publisher = {Public Library of Science},
+    title = {From body hulls to musculoskeletal models: Personalized inertial parameter estimation},
+    year = {2026},
+    month = {06},
+    volume = {21},
+    url = {https://doi.org/10.1371/journal.pone.0349886},
+    pages = {1-18},
+    number = {6},
+}
+```
+
+SIPP Web builds on third-party models and code whose licences or authors ask for credit. Publications that use SIPP Web must also:
+
+- cite **SMPL**: Loper et al., "SMPL: A Skinned Multi-Person Linear Model", SIGGRAPH Asia 2015 ([citation](https://smpl.is.tue.mpg.de/modellicense.html)), as its licence requires;
+- cite **SKEL**: Keller et al., "From Skin to Skeleton: Towards Biomechanically Accurate 3D Digital Humans", SIGGRAPH Asia 2023 ([citation](https://skel.is.tue.mpg.de/license.html)), as its licence requires;
+- cite **SOMA**: Alvarado et al., "SOMA: From Surface Observations to Muscle Anatomy", ECCV 2026 ([citation](https://github.com/edualvarado/SOMA#citation)), when the SOMA tissue model is used;
+- acknowledge **SAM 3D Body** ([repository](https://github.com/facebookresearch/sam-3d-body)) for the picture modes, as the SAM License requires.
+
+Please also cite, as good scientific practice, [HIT](https://github.com/MarilynKeller/HIT) (when the HIT tissue model is used), [MHR](https://github.com/facebookresearch/MHR) and [MoGe](https://github.com/microsoft/MoGe) (picture modes), and [OpenSim](https://simtk.org/projects/opensim).
+
+## Licence
+
+The code written for SIPP Web is MIT-licensed ([LICENSE](LICENSE)). Third-party code, models and data keep their own licences, several of them non-commercial only; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

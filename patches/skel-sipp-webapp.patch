@@ -1,0 +1,26 @@
+diff --git a/examples/align_to_SMPL_frame.py b/examples/align_to_SMPL_frame.py
+index 34b3e8d..17d83d0 100644
+--- a/examples/align_to_SMPL_frame.py
++++ b/examples/align_to_SMPL_frame.py
+@@ -47,7 +47,7 @@ if __name__ == '__main__':
+         skel_data_init = None
+     
+     skel_fitter = SkelFitter(smpl_data['gender'], 
+-                             device='cuda:0', 
++                            device=os.getenv("SKEL_DEVICE", "cpu"),
+                              export_meshes=True, 
+                              config_path=args.config)
+     skel_seq = skel_fitter.run_fit(smpl_data['trans'], 
+diff --git a/skel/skel_model.py b/skel/skel_model.py
+index b7716b4..570ad73 100644
+--- a/skel/skel_model.py
++++ b/skel/skel_model.py
+@@ -301,7 +301,7 @@ class SKEL(nn.Module):
+             trans = poses_bsm[:, 3:6] # In BSM parametrization, the hips translation is given by params 3 to 5
+             poses_skel[:, 3:] = poses_bsm
+             poses = poses_skel
+-   
++        
+         else:
+             assert poses.shape[1] == self.num_q_params, f'With poses_type skel, expected parameters of shape (B, {self.num_q_params}), got {poses.shape}'
+             pass

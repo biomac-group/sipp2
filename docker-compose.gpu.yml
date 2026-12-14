@@ -1,0 +1,13 @@
+# GPU settings, used on hosts with an NVIDIA GPU and the NVIDIA Container
+# Toolkit. scripts/setup.py enables this file through COMPOSE_FILE in
+# .env when it finds a working GPU; without it everything runs on the CPU.
+
+services:
+  worker:
+    gpus: all
+    environment:
+      HIT_DEVICE: cuda:0
+      SKEL_DEVICE: cuda
+
+  picture:
+    gpus: all
