@@ -31,6 +31,8 @@ export type JobStatus = {
   gender?: "female" | "male";
   body_mass_kg?: number;
   height_m?: number;
+  tissue_model?: "soma" | "hit" | "smpl";
+  height_scale_factor?: number | null;
   status: string;
   progress: number;
   current_step: string;

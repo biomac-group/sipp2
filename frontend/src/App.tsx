@@ -6,12 +6,14 @@ import {
   useState,
 } from "react";
 import {
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
   Alert,
   Box,
   Button,
   Card,
   CardContent,
-  Checkbox,
   Chip,
   Container,
   Divider,
@@ -19,7 +21,6 @@ import {
   DialogContent,
   FormControl,
   IconButton,
-  FormControlLabel,
   Grid,
   InputAdornment,
   InputLabel,
@@ -56,18 +57,18 @@ import {
   sam3dPreviewUrl,
   JobStatus,
   Mode,
-  ValidationSummary,
   getCapabilities,
   PictureCapabilities,
 } from "./api";
 import { allTrialsResidualData } from "./allTrialsResidualData";
 import ParticipantResidualScatter from "./ParticipantResidualScatter";
+import { processingStages } from "./processingStages";
 import "./style.css";
 
 
 type Gender = "female" | "male";
 type TissueModel = "soma" | "hit" | "smpl";
-type Page = "home" | "processing" | "benchmark";
+type Page = "home" | "processing";
 type Sex = "F" | "M";
 
 type BenchmarkModelName =
@@ -369,7 +370,7 @@ const modeWhen: Partial<Record<Mode, string>> = {
   PICTURE_DIRECT_OPENSIM:
     "Use this when you have no scaled OpenSim model, for example without marker data. The segment lengths then come from the photo, which is less accurate than marker-based scaling.",
   PICTURE_OPENSIM:
-    "Use this when you already have an OpenSim model scaled to the participant, e.g. from the OpenSim Scale Tool or AddBiomechanics. It must use the Rajagopal full-body body set (pelvis, femur, tibia, …, humerus, ulna, radius, hand), as AddBiomechanics models do.",
+    "Use this when you already have an OpenSim model scaled to the participant, e.g. from the OpenSim Scale Tool or AddBiomechanics. It must use a Rajagopal-like full-body body set (pelvis, femur, tibia, …, humerus, ulna, radius, hand), as AddBiomechanics models do."
 };
 
 function formatNumber(value: number | null | undefined, digits = 2) {
@@ -387,7 +388,7 @@ function FileInput(props: {
   helperText?: string;
 }) {
   return (
-    <Card variant="outlined" className="drop-card">
+    <Card variant="outlined" className="drop-card" sx={{ height: "100%" }}>
       <CardContent>
         <Stack spacing={1.5} alignItems="center">
           <CloudUploadIcon fontSize="large" />
@@ -440,7 +441,7 @@ function HomePage(props: { onStart: () => void }) {
   ];
 
   return (
-    <Stack spacing={3}>
+    <Stack spacing={3} useFlexGap>
       <Card variant="outlined">
         <CardContent>
           <Stack spacing={2}>
@@ -453,7 +454,7 @@ function HomePage(props: { onStart: () => void }) {
               total body mass, so every participant gets the same mass
               distribution. SIPP 2.0 estimates each participant's own segment
               masses, centres of mass and inertias from their body shape,
-              using one ordinary photo instead of a 3D body scan.
+              which is reconstructed from a single full-body photo. 
             </Typography>
 
             <Box>
@@ -525,18 +526,17 @@ function HomePage(props: { onStart: () => void }) {
       <Card variant="outlined">
         <CardContent>
           <Typography variant="h6" fontWeight={600} gutterBottom>
-            How well it works
+            Benchmark results
           </Typography>
           <Typography variant="body2" color="text.secondary" paragraph>
-            On treadmill walking data of five participants, both modes reduced
-            the inverse-dynamics residuals at the pelvis by about 13–14 % (force)
-            and 17–18 % (moment) compared with a scaled model with generic
-            inertial parameters. That is within about one percentage point of
-            SIPP with a 3D body scan. Front and front-oblique photos work best;
-            avoid pure side views.
+            On treadmill walking data of six participants (see Gambietz et al., PLOS ONE 2026), both modes reduced
+            the inverse-dynamics residuals at the pelvis by about 15 % (force)
+            and 18 % (moment) with a front photo, compared with a scaled model
+            with generic inertial parameters. Front and front-oblique photos
+            are recommended; avoid pure side views.
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Details: <Link href="https://github.com/biomac-group/sipp2/blob/main/docs/RESULTS.md" target="_blank" rel="noreferrer">results</Link>.
+            Details: <Link href="https://github.com/biomac-group/sipp2/blob/HEAD/docs/RESULTS.md" target="_blank" rel="noreferrer">results</Link>.
             If you use the models, please cite{" "}
             <Link href="https://doi.org/10.1371/journal.pone.0349886" target="_blank" rel="noreferrer">
               Gambietz et al., PLOS ONE 2026
@@ -572,109 +572,6 @@ function SummaryMetric(props: {
   );
 }
 
-function GeneratedModelSummary(props: { summary?: ValidationSummary | null }) {
-  const summary = props.summary;
-
-  if (!summary) {
-    return (
-      <Alert severity="info">
-        Model validation summary will appear here when the required processing steps are complete.
-      </Alert>
-    );
-  }
-
-  const fallbackCount = summary.fallback_segments?.length ?? 0;
-  const invalidCount = summary.invalid_segments?.length ?? 0;
-  const warningCount = summary.warnings?.length ?? 0;
-  const passed = Boolean(summary.bsip_passed && summary.opensim_passed);
-
-  return (
-    <Stack spacing={2}>
-      <Box>
-        <Typography variant="subtitle1" fontWeight={600}>
-          Generated Model Summary
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          Standalone technical validation from this processing job.
-        </Typography>
-      </Box>
-
-      <Grid container spacing={1.5}>
-        <Grid item xs={12} sm={6}>
-          <SummaryMetric
-            label="Requested body mass"
-            value={`${formatNumber(summary.requested_body_mass_kg)} kg`}
-          />
-        </Grid>
-        <Grid item xs={12} sm={6}>
-          <SummaryMetric
-            label="Generated body mass"
-            value={`${formatNumber(summary.generated_body_mass_kg)} kg`}
-          />
-        </Grid>
-        <Grid item xs={12} sm={6}>
-          <SummaryMetric
-            label="Mass difference"
-            value={`${formatNumber(summary.mass_difference_kg, 4)} kg`}
-            helper={
-              summary.mass_difference_percent === null ||
-              summary.mass_difference_percent === undefined
-                ? undefined
-                : `${formatNumber(summary.mass_difference_percent, 4)}%`
-            }
-          />
-        </Grid>
-        <Grid item xs={12} sm={6}>
-          <SummaryMetric
-            label="BSIP segments validated"
-            value={`${summary.valid_segments ?? 0} / ${
-              summary.total_segments ?? summary.valid_segments ?? 0
-            }`}
-          />
-        </Grid>
-        <Grid item xs={12} sm={6}>
-          <SummaryMetric
-            label="Fallback segments"
-            value={String(fallbackCount)}
-          />
-        </Grid>
-        <Grid item xs={12} sm={6}>
-          <SummaryMetric
-            label="Technical validation status"
-            value={passed ? "Passed" : "Review required"}
-          />
-        </Grid>
-      </Grid>
-
-      {passed && fallbackCount === 0 && invalidCount === 0 && warningCount === 0 ? (
-        <Alert severity="success">
-          All available BSIP and OpenSim technical validation checks passed.
-          This confirms model completeness and mass consistency, but does not
-          measure accuracy against participant-specific ground truth.
-        </Alert>
-      ) : (
-        <Stack spacing={1}>
-          {summary.fallback_segments && summary.fallback_segments.length > 0 && (
-            <Alert severity="warning">
-              Fallback segments: {summary.fallback_segments.join(", ")}
-            </Alert>
-          )}
-          {summary.invalid_segments && summary.invalid_segments.length > 0 && (
-            <Alert severity="error">
-              Invalid BSIP segments: {summary.invalid_segments.join(", ")}
-            </Alert>
-          )}
-          {summary.warnings?.map((warning) => (
-            <Alert severity="warning" key={warning}>
-              {warning}
-            </Alert>
-          ))}
-        </Stack>
-      )}
-    </Stack>
-  );
-}
-
 function JobPanel(props: {
   jobId: string;
   token: string;
@@ -684,8 +581,6 @@ function JobPanel(props: {
   const [log, setLog] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
   const [logExpanded, setLogExpanded] = useState(false);
-  const [stepsExpanded, setStepsExpanded] = useState(false);
-  const [summaryExpanded, setSummaryExpanded] = useState(false);
   const [error, setError] = useState("");
   const [deleting, setDeleting] = useState(false);
 
@@ -891,124 +786,28 @@ function JobPanel(props: {
               </Box>
             )}
 
-          {job.steps?.length > 0 && (
-            <Box>
-              <Box
-                display="flex"
-                alignItems="center"
-                justifyContent="space-between"
-                gap={2}
-                mb={1}
-              >
-                <Typography variant="subtitle2">
-                  Steps
-                </Typography>
+          <Box>
+            <Typography variant="subtitle2" mb={1}>
+              Steps
+            </Typography>
 
-                {job.steps.length > 4 && (
-                  <Button
-                    size="small"
-                    color="inherit"
-                    endIcon={
-                      stepsExpanded ? <ExpandLessIcon /> : <ExpandMoreIcon />
-                    }
-                    onClick={() =>
-                      setStepsExpanded((value) => !value)
-                    }
-                  >
-                    {stepsExpanded ? "Show less" : "Show more"}
-                  </Button>
-                )}
-              </Box>
-
-              <Stack spacing={0.8}>
-                {(() => {
-                  // Collapsed: the newest steps. While processing, the
-                  // last step is the one running now.
-                  const hidden = stepsExpanded
-                    ? 0
-                    : Math.max(job.steps.length - 4, 0);
-                  const running = ["processing", "queued"].includes(job.status);
-
-                  return job.steps.slice(hidden).map((step, i) => {
-                    const index = hidden + i;
-                    const isCurrent =
-                      running && index === job.steps.length - 1;
-                    const failed =
-                      job.status === "failed" &&
-                      index === job.steps.length - 1;
-
-                    return (
-                      <Typography
-                        key={index}
-                        variant="body2"
-                        color={isCurrent ? "text.primary" : undefined}
-                        fontWeight={isCurrent ? 600 : undefined}
-                      >
-                        {isCurrent ? "▶" : failed ? "✗" : "✓"} {step}
-                        {isCurrent ? " …" : ""}
-                      </Typography>
-                    );
-                  });
-                })()}
-              </Stack>
-
-              {!stepsExpanded && job.steps.length > 4 && (
+            <Stack spacing={0.8}>
+              {processingStages(job).map(({ label, state }) => (
                 <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{
-                    display: "block",
-                    mt: 1,
-                  }}
+                  key={label}
+                  variant="body2"
+                  color={state === "pending" ? "text.disabled" : "text.primary"}
+                  fontWeight={state === "running" ? 600 : undefined}
                 >
-                  {job.steps.length - 4} earlier steps hidden
+                  {{ done: "✓", running: "▶", failed: "✗", pending: "○" }[state]}{" "}
+                  {label}
+                  {state === "running" ? " …" : ""}
                 </Typography>
-              )}
-            </Box>
-          )}
+              ))}
+            </Stack>
+          </Box>
 
           {job.error && <Alert severity="error">{job.error}</Alert>}
-
-          <Divider />
-
-          <Box>
-            <Box
-              sx={{
-                maxHeight: summaryExpanded ? "none" : 285,
-                overflow: "hidden",
-                position: "relative",
-              }}
-            >
-              <GeneratedModelSummary summary={job.validation_summary} />
-            </Box>
-
-            {job.validation_summary && (
-              <Box
-                sx={{
-                  display: "flex",
-                  justifyContent: "flex-end",
-                  mt: 1,
-                }}
-              >
-                <Button
-                  size="small"
-                  color="inherit"
-                  endIcon={
-                    summaryExpanded ? (
-                      <ExpandLessIcon />
-                    ) : (
-                      <ExpandMoreIcon />
-                    )
-                  }
-                  onClick={() =>
-                    setSummaryExpanded((value) => !value)
-                  }
-                >
-                  {summaryExpanded ? "Show less" : "Show more"}
-                </Button>
-              </Box>
-            )}
-          </Box>
 
           {isCompleted && (
             <>
@@ -2293,7 +2092,6 @@ export default function App() {
   const [osimFile, setOsimFile] = useState<File | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
 
-  const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [deleteAfterDownload] = useState(false);
 
   const [jobId, setJobId] = useState("");
@@ -2337,24 +2135,19 @@ export default function App() {
   const pictureMode = ["PICTURE_OPENSIM", "PICTURE_DIRECT_OPENSIM"].includes(mode);
   const pictureAvailable = Boolean(pictureCaps?.available);
 
+  // Same limits as the backend (backend/app/main.py).
+  const validBodyMass =
+    Number(bodyMassKg) >= 20 && Number(bodyMassKg) <= 300;
+  const validHeight =
+    !pictureMode || (Number(heightM) >= 1.2 && Number(heightM) <= 2.3);
+
+  const missingFiles = [
+    pictureMode && !imageFile && "a picture",
+    mode === "PICTURE_OPENSIM" && !osimFile && "an OpenSim model",
+  ].filter(Boolean);
+
 const canSubmit = useMemo(() => {
-    const parsedBodyMassKg = Number(bodyMassKg);
-    const parsedHeightM = Number(heightM);
-
-    const validBodyMass =
-      Number.isFinite(parsedBodyMassKg) &&
-      parsedBodyMassKg >= 20 &&
-      parsedBodyMassKg <= 300;
-
-    const validHeight =
-      !["PICTURE_OPENSIM", "PICTURE_DIRECT_OPENSIM"].includes(mode) ||
-      (Number.isFinite(parsedHeightM) &&
-        parsedHeightM >= 1.2 &&
-        parsedHeightM <= 2.3);
-
     if (
-      !privacyAccepted ||
-
       submitting ||
       !validBodyMass ||
       !validHeight ||
@@ -2385,14 +2178,12 @@ const canSubmit = useMemo(() => {
 
     return false;
   }, [
-    privacyAccepted,
-
     submitting,
     pictureMode,
     pictureAvailable,
     mode,
-    bodyMassKg,
-    heightM,
+    validBodyMass,
+    validHeight,
     smplFile,
     osimFile,
     imageFile,
@@ -2473,14 +2264,14 @@ const canSubmit = useMemo(() => {
 
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
-      <Stack spacing={3}>
+      <Stack spacing={3} useFlexGap>
         <Box>
           <Typography variant="h3" fontWeight={700}>
             SIPP 2.0
           </Typography>
 
           <Typography variant="h6" color="text.secondary">
-            Shape-based inertial parameter personalisation for OpenSim models
+            Monocular personalization of OpenSim models
           </Typography>
         </Box>
 
@@ -2492,20 +2283,17 @@ const canSubmit = useMemo(() => {
           >
             <Tab label="Home" value="home" />
             <Tab label="Create Job" value="processing" />
-            <Tab label="Benchmark Results" value="benchmark" />
           </Tabs>
         </Paper>
 
         {activePage === "home" ? (
           <HomePage onStart={() => setActivePage("processing")} />
-        ) : activePage === "benchmark" ? (
-          <BenchmarkPage />
         ) : (
           <Grid container spacing={3}>
             <Grid item xs={12} md={6}>
               <Card variant="outlined">
                 <CardContent>
-                  <Stack spacing={2.5}>
+                  <Stack spacing={2.5} useFlexGap>
                     <Box>
                       <Typography variant="h5" gutterBottom>
                         Create Processing Job
@@ -2600,6 +2388,10 @@ const canSubmit = useMemo(() => {
                           type="number"
                           value={bodyMassKg}
                           disabled={submitting}
+                          error={!validBodyMass}
+                          helperText={
+                            validBodyMass ? undefined : "Enter 20 to 300 kg."
+                          }
                           onChange={(event) => {
                             setBodyMassKg(event.target.value);
                           }}
@@ -2625,6 +2417,12 @@ const canSubmit = useMemo(() => {
                             type="number"
                             value={heightM}
                             disabled={submitting}
+                            error={!validHeight}
+                            helperText={
+                              validHeight
+                                ? undefined
+                                : "Enter 1.20 to 2.30, in metres."
+                            }
                             onChange={(event) => {
                               setHeightM(event.target.value);
                             }}
@@ -2644,62 +2442,63 @@ const canSubmit = useMemo(() => {
                     </Grid>
 
                     {mode !== "SMPL_ONLY" && (
-                    <Box
-                      sx={{
-                        border: "1px solid",
-                        borderColor: "divider",
-                        borderRadius: 2,
-                        p: 2,
-                      }}
-                    >
-                      <Typography
-                        variant="h6"
-                        fontWeight={600}
-                        gutterBottom
+                      <Accordion
+                        variant="outlined"
+                        disableGutters
+                        sx={{ borderRadius: 2, "&::before": { display: "none" } }}
                       >
-                        Advanced options
-                      </Typography>
-
-                      <FormControl fullWidth>
-                        <InputLabel id="tissue-model-label">
-                          Internal tissue estimation
-                        </InputLabel>
-
-                        <Select
-                          labelId="tissue-model-label"
-                          value={tissueModel}
-                          label="Internal tissue estimation"
-                          disabled={submitting}
-                          onChange={(event) => {
-                            setTissueModel(
-                              event.target.value as TissueModel
-                            );
-                          }}
+                        <AccordionSummary
+                          expandIcon={<ExpandMoreIcon />}
+                          aria-controls="advanced-options-content"
+                          id="advanced-options-header"
                         >
-                          <MenuItem value="hit">
-                            HIT (default, recommended)
-                          </MenuItem>
+                          <Typography variant="h6" fontWeight={400}>
+                            Advanced options
+                          </Typography>
+                        </AccordionSummary>
 
-                          <MenuItem value="soma">
-                            SOMA
-                          </MenuItem>
+                        <AccordionDetails>
+                          <FormControl fullWidth>
+                            <InputLabel id="tissue-model-label">
+                              Internal tissue estimation
+                            </InputLabel>
 
-                          <MenuItem value="smpl">
-                            None: uniform density
-                          </MenuItem>
-                        </Select>
-                      </FormControl>
+                            <Select
+                              labelId="tissue-model-label"
+                              value={tissueModel}
+                              label="Internal tissue estimation"
+                              disabled={submitting}
+                              onChange={(event) => {
+                                setTissueModel(
+                                  event.target.value as TissueModel
+                                );
+                              }}
+                            >
+                              <MenuItem value="hit">
+                                HIT (default, recommended)
+                              </MenuItem>
 
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        sx={{ mt: 1, display: "block" }}
-                      >
-                        How fat, muscle and bone are distributed inside the
-                        body. HIT gave the lowest residuals in our tests.
-                      </Typography>
-                    </Box>
-                  )}
+                              <MenuItem value="soma">
+                                SOMA
+                              </MenuItem>
+
+                              <MenuItem value="smpl">
+                                None: uniform density
+                              </MenuItem>
+                            </Select>
+                          </FormControl>
+
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{ mt: 1, display: "block" }}
+                          >
+                            How fat, muscle and bone are distributed inside the
+                            body. HIT gave the lowest residuals in our tests.
+                          </Typography>
+                        </AccordionDetails>
+                      </Accordion>
+                    )}
 
                   {(
                       mode === "SMPL_OPENSIM" ||
@@ -2719,66 +2518,90 @@ const canSubmit = useMemo(() => {
                       />
                     )}
 
-                    {(mode === "SMPL_OPENSIM" ||
-                      mode === "PICTURE_OPENSIM") && (
-                      <FileInput
-                        label="OpenSim model"
-                        accept=".osim"
-                        file={osimFile}
-                        onChange={setOsimFile}
-                        helperText="Maximum size: 50 MB"
-                      />
+                    {pictureMode && (
+                      <Accordion
+                        variant="outlined"
+                        disableGutters
+                        sx={{ borderRadius: 2, "&::before": { display: "none" } }}
+                      >
+                        <AccordionSummary
+                          expandIcon={<ExpandMoreIcon />}
+                          aria-controls="picture-guidelines-content"
+                          id="picture-guidelines-header"
+                        >
+                          <Typography variant="h6" fontWeight={400}>
+                            Picture guidelines
+                          </Typography>
+                        </AccordionSummary>
+
+                        <AccordionDetails>
+                          <Stack spacing={1.5}>
+                            <Typography variant="body2">
+                              One full-body photo, taken like the photos we
+                              validated the app with:
+                            </Typography>
+
+                            <Stack
+                              direction={{ xs: "column", sm: "row" }}
+                              spacing={2}
+                              alignItems={{ xs: "center", sm: "flex-start" }}
+                            >
+                              <Box
+                                component="img"
+                                src="/sample_pose.png"
+                                alt="Example: body model in an A-pose, seen from the front"
+                                sx={{ width: 150, height: "auto", flexShrink: 0, borderRadius: 1 }}
+                              />
+                              <Typography variant="body2" color="text.secondary">
+                                • From the front, or up to about 45° to the side
+                                <br />
+                                • Standing upright, arms straight and held about
+                                30–45° away from the body (A-pose), feet apart
+                                <br />
+                                • The whole body visible, from head to feet
+                                <br />
+                                • Tight or minimal clothing, plain background, even
+                                lighting
+                              </Typography>
+                            </Stack>
+
+                            <Alert severity="warning">
+                              Avoid side views (90°): the far arm is hidden, the
+                              results are clearly worse and jobs fail more often.
+                              Also avoid loose clothing, mirror selfies and
+                              cropped body parts.
+                            </Alert>
+                          </Stack>
+                        </AccordionDetails>
+                      </Accordion>
                     )}
 
-                    {["PICTURE_OPENSIM", "PICTURE_DIRECT_OPENSIM"].includes(mode) && (
-                      <Box
-                        sx={{
-                          border: "1px solid",
-                          borderColor: "divider",
-                          borderRadius: 2,
-                          p: 2,
-                        }}
-                      >
-                        <Typography variant="h6" fontWeight={600} gutterBottom>
-                          Picture guidelines
-                        </Typography>
+                    {(pictureMode || mode === "SMPL_OPENSIM") && (
+                      <Grid container spacing={2}>
+                        {pictureMode && (
+                          <Grid item xs={12} sm={mode === "PICTURE_OPENSIM" ? 6 : 12}>
+                            <FileInput
+                              label="Picture"
+                              accept=".jpg,.jpeg,.png"
+                              file={imageFile}
+                              onChange={setImageFile}
+                              helperText="Accepted: .jpg, .jpeg or .png · Maximum size: 25 MB"
+                            />
+                          </Grid>
+                        )}
 
-                        <Stack spacing={1.5}>
-                          <Typography variant="body2">
-                            One full-body photo, taken like the photos we
-                            validated the app with:
-                          </Typography>
-
-                          <Typography variant="body2" color="text.secondary">
-                            • From the front, or up to about 45° to the side
-                            <br />
-                            • Standing upright, arms straight and held about
-                            30–45° away from the body (A-pose), feet apart
-                            <br />
-                            • The whole body visible, from head to feet
-                            <br />
-                            • Tight or minimal clothing, plain background, even
-                            lighting
-                          </Typography>
-
-                          <Alert severity="warning">
-                            Avoid side views (90°): the far arm is hidden, the
-                            results are clearly worse and jobs fail more often.
-                            Also avoid loose clothing, mirror selfies and
-                            cropped body parts.
-                          </Alert>
-                        </Stack>
-
-                        <Box sx={{ mt: 2 }}>
-                          <FileInput
-                            label="Picture"
-                            accept=".jpg,.jpeg,.png"
-                            file={imageFile}
-                            onChange={setImageFile}
-                            helperText="Accepted: .jpg, .jpeg or .png · Maximum size: 25 MB"
-                          />
-                        </Box>
-                      </Box>
+                        {mode !== "PICTURE_DIRECT_OPENSIM" && (
+                          <Grid item xs={12} sm={mode === "PICTURE_OPENSIM" ? 6 : 12}>
+                            <FileInput
+                              label="OpenSim model"
+                              accept=".osim"
+                              file={osimFile}
+                              onChange={setOsimFile}
+                              helperText="Maximum size: 50 MB"
+                            />
+                          </Grid>
+                        )}
+                      </Grid>
                     )}
 
                     <Alert severity="info">
@@ -2787,20 +2610,20 @@ const canSubmit = useMemo(() => {
                       after 14 days.
                     </Alert>
 
-                    <FormControlLabel
-                      control={
-                        <Checkbox
-                          checked={privacyAccepted}
-                          onChange={(event) =>
-                            setPrivacyAccepted(event.target.checked)
-                          }
-                        />
-                      }
-                      label="I understand that uploaded body/model files will be processed temporarily for model generation."
-                    />
-
                     {submitError && (
                       <Alert severity="error">{submitError}</Alert>
+                    )}
+
+                    {!submitting && (!validBodyMass || !validHeight) && (
+                      <Alert severity="error">
+                        Check the body mass and height above.
+                      </Alert>
+                    )}
+
+                    {!submitting && missingFiles.length > 0 && (
+                      <Typography variant="body2" color="text.secondary">
+                        Still needed: {missingFiles.join(" and ")}.
+                      </Typography>
                     )}
 
                     <Button

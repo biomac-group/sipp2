@@ -6,27 +6,26 @@ All models were tested on the same treadmill walking data. The comparison measur
 
 | Model | Input | Residual force (% BW) | Residual moment (% BW·h) | vs baseline (force / moment) |
 |---|---|---|---|---|
-| Baseline: scaled OpenSim model, generic inertial parameters | markers | 8.23 | 3.13 | – |
-| **OpenSim model + SIPP** | 3D body scan | 7.08 | 2.57 | **−14.0 % / −17.9 %** |
-| **OpenSim model + SIPP 2.0** (*Picture + OpenSim*) | one photo, front | 7.14 | 2.60 | **−13.2 % / −17.1 %** |
-| | one photo, back (best view) | 7.04 | 2.57 | −14.4 % / −18.0 % |
-| **SIPP 2.0 without OpenSim model** (*Picture + scaled generic model*) | one photo, front | 7.12 | 2.58 | **−13.4 % / −17.5 %** |
-| | one photo, 30° (best view) | 7.09 | 2.57 | −13.8 % / −17.8 % |
+| Baseline: scaled OpenSim model, generic inertial parameters | markers | 8.43 | 3.11 | – |
+| **OpenSim model + SIPP** | 3D body scan | 6.88 | 2.49 | **−18.5 % / −19.9 %** |
+| **OpenSim model + SIPP 2.0** (*Picture + OpenSim model*) | one photo, front | 7.16 | 2.55 | **−15.1 % / −17.9 %** |
+| | one photo, back (180°) | 7.08 | 2.60 | −16.1 % / −16.5 % |
+| **SIPP 2.0 without OpenSim model** (*Picture only*) | one photo, front | 7.14 | 2.56 | **−15.3 % / −17.6 %** |
+| | one photo, 30° | 7.11 | 2.53 | −15.7 % / −18.5 % |
 
 All rows use the HIT tissue model.
 
-**OpenSim model + SIPP 2.0 scores** within about one point of the 3D-scan version: a single photo replaces the body scanner almost without loss.
+**OpenSim model + SIPP 2.0 scores** about 2 to 3.5 points less than the 3D-scan version, in force and in moment.
 
-**OpenSim model + SIPP scores** −14 % / −18 % with the 3D scan. The original paper's erratum reports −18 % / −20 %. The difference comes from the local copy of one participant's data, see *Method* below.
+**OpenSim model + SIPP scores** −18.5 % / −19.9 % with the 3D scan, the values of the original paper's erratum.
 
 **SIPP 2.0 without OpenSim model scores** practically the same as with an uploaded model. The app scales a generic OpenSim model to the body reconstructed from the photo, so a photo, body mass and height are enough; no marker-based scaling is needed beforehand.
 
-SOMA instead of HIT improves the force about 1–2 points less. The moment is similar with an uploaded OpenSim model and about 2 points worse without one. HIT is therefore the default.
+In an earlier run with five of the participants, the force improved about 1–2 points less with SOMA than with HIT. The moment was similar with an uploaded OpenSim model and about 2 points worse without one. HIT is therefore the default.
 
 ### Method
 
-- **Participants and trials:** five participants and 25 treadmill trials, 300 s each: level, incline and decline walking at 0.8 and 1.3 m/s.
-  - A sixth participant (P03) was excluded. Its local copy of the data is inconsistent: the baseline residuals are about twice as high as everyone else's, and the force data end before the motion data. The paper's erratum included P03, so its data must have differed from this copy.
+- **Participants and trials:** six participants and 31 treadmill trials, 300 s each: level, incline and decline walking at 0.8 and 1.3 m/s.
 - **Motion:** for every model, the same joint angles were used: the participants' existing AddBiomechanics inverse kinematics.
 - **Baseline:** the scaled AddBiomechanics model.
 - **Inverse dynamics, as in the paper's erratum:**
@@ -38,13 +37,13 @@ SOMA instead of HIT improves the force about 1–2 points less. The moment is si
   - all frames of all trials pooled and averaged;
   - normalised by body weight, and by body weight × height for the moment.
 - **Photos:** every photo was run through the deployed web app.
-- **3D-scan SIPP row:** this row is the original pipeline with HIT, as corrected in the erratum, run on the same data.
+- **3D-scan SIPP row:** computed from the erratum's own inverse-dynamics results. Those models keep the arms of the scaled OpenSim model, while SIPP 2.0 takes the arms from the reconstructed body.
 
 # Where to take the picture from
 
 The photos were taken from all around the participant: 0° is the front, 90° the participant's left side, 180° the back and 270° the right side.
 
-Change in residuals vs baseline (force / moment, %), five participants. These numbers use uncleaned ground forces, which lowers the moment improvement by about three points but not the ranking:
+Change in residuals vs baseline (force / moment, %), from an earlier run with five of the six participants. These numbers use uncleaned ground forces, which lowers the moment improvement by about three points but not the ranking:
 
 | View | OpenSim model + SIPP 2.0 (HIT) | SIPP 2.0 without OpenSim model (HIT) |
 |---|---|---|

@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use SIPP Web, please cite this repository and the original SIPP paper."
+message: "If you use SIPP 2.0, please cite this repository and the original SIPP paper."
 type: software
 title: "SIPP 2.0: Personalized musculoskeletal models from monocular images"
 authors:
@@ -9,8 +9,8 @@ authors:
     given-names: Muntaha
   - family-names: Koelewijn
     given-names: Anne D.
-repository-code: "https://github.com/biomac-group/sipp-webapp"
-url: "https://github.com/biomac-group/sipp-webapp"
+repository-code: "https://github.com/biomac-group/sipp2"
+url: "https://github.com/biomac-group/sipp2"
 license: MIT
 references:
   - type: article

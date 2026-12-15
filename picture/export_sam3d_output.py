@@ -1,4 +1,5 @@
 import argparse
+import gc
 from pathlib import Path
 import sys
 import time
@@ -22,6 +23,7 @@ import numpy as np
 import torch
 
 from sam_3d_body import load_sam_3d_body, SAM3DBodyEstimator
+from sam_3d_body.data.utils.io import load_image
 from tools.build_detector import HumanDetector
 from tools.build_fov_estimator import FOVEstimator
 from tools.vis_utils import visualize_sample_together
@@ -33,6 +35,38 @@ MOGE_REPO = "microsoft/moge-2-vitl-normal"
 def step(frac: float, text: str) -> None:
     """Progress marker; picture/service.py forwards it to the job timeline."""
     print(f"SIPP_STEP|{frac:.2f}|{text}", flush=True)
+
+
+def free_gpu_memory() -> None:
+    """Return the memory of models that are no longer referenced to the GPU."""
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+
+def detect_people(image_bgr: np.ndarray, device: torch.device) -> np.ndarray:
+    """Person boxes (N x 4), from the detector SAM 3D Body uses by default."""
+    detector = HumanDetector(name="vitdet", device=device, path="")
+    # Same settings as SAM3DBodyEstimator.process_one_image.
+    return detector.run_human_detection(
+        image_bgr,
+        det_cat_id=0,
+        bbox_thr=0.5,
+        nms_thr=0.3,
+        default_to_full_image=False,
+    )
+
+
+def estimate_camera(image_rgb: np.ndarray, device: torch.device) -> torch.Tensor:
+    """Camera intrinsics (1 x 3 x 3), from the depth model."""
+    fov_estimator = FOVEstimator(
+        name="moge2",
+        device=device,
+        # SAM 3D Body defaults to Ruicheng/moge-2-vitl-normal, whose weights moved
+        # to microsoft/moge-2-vitl-normal on 2026-12-11 (same file).
+        path=MOGE_REPO,
+    )
+    return fov_estimator.get_cam_intrinsics(image_rgb)
 
 
 def main():
@@ -50,35 +84,38 @@ def main():
     if torch.cuda.is_available():
         print("GPU:", torch.cuda.get_device_name(0))
 
-    step(0.05, "Loading SAM 3D Body, person detector and depth model")
     t0 = time.perf_counter()
 
+    # The three models run one after the other, and each is released before the
+    # next is loaded. Holding all of them at once needs about 12 GB of GPU
+    # memory; like this, the step fits on an 8 GB GPU.
+    image_bgr = load_image(args.image, backend="cv2", image_format="bgr")
+
+    step(0.05, "Detecting the person in the photo")
+    boxes = detect_people(image_bgr, device)
+    free_gpu_memory()
+    print("Found boxes:", boxes)
+
+    if len(boxes) == 0:
+        raise RuntimeError("SAM3D detected no person.")
+
+    step(0.18, "Estimating the camera from the photo")
+    cam_int = estimate_camera(cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB), device)
+    free_gpu_memory()
+
+    step(0.28, "Loading SAM 3D Body")
     model, model_cfg = load_sam_3d_body(
         args.checkpoint,
         device=device,
         mhr_path=args.mhr,
     )
 
-    detector = HumanDetector(
-        name="vitdet",
-        device=device,
-        path="",
-    )
-
-    fov_estimator = FOVEstimator(
-        name="moge2",
-        device=device,
-        # SAM 3D Body defaults to Ruicheng/moge-2-vitl-normal, whose weights moved
-        # to microsoft/moge-2-vitl-normal on 2026-12-11 (same file).
-        path=MOGE_REPO,
-    )
-
     estimator = SAM3DBodyEstimator(
         sam_3d_body_model=model,
         model_cfg=model_cfg,
-        human_detector=detector,
+        human_detector=None,
         human_segmentor=None,
-        fov_estimator=fov_estimator,
+        fov_estimator=None,
     )
 
     if torch.cuda.is_available():
@@ -86,8 +123,8 @@ def main():
 
     t1 = time.perf_counter()
 
-    step(0.30, "Detecting the person and reconstructing the 3D body (SAM 3D Body)")
-    outputs = estimator.process_one_image(args.image)
+    step(0.42, "Reconstructing the 3D body (SAM 3D Body)")
+    outputs = estimator.process_one_image(args.image, bboxes=boxes, cam_int=cam_int)
 
     if torch.cuda.is_available():
         torch.cuda.synchronize()
@@ -210,7 +247,7 @@ def main():
 
         print("SAM3D preview:", preview_path)
 
-    print(f"Model initialization: {t1 - t0:.2f} sec")
+    print(f"Detector, camera, loading: {t1 - t0:.2f} sec")
     print(f"SAM3D inference:      {t2 - t1:.2f} sec")
     print(f"Total:                {t2 - t0:.2f} sec")
 

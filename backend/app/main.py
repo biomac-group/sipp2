@@ -441,6 +441,8 @@ def get_job(job_id: str, token: str):
     response["gender"] = status.get("gender")
     response["body_mass_kg"] = status.get("body_mass_kg")
     response["height_m"] = status.get("height_m")
+    response["tissue_model"] = status.get("tissue_model")
+    response["height_scale_factor"] = status.get("height_scale_factor")
     response["validation_summary"] = build_validation_summary(job_id, status)
 
     sam3d_preview = (

@@ -4,7 +4,7 @@ Turns a single photo into a personalised OpenSim model using shape-based inertia
 
 ## Setup
 
-You need Linux with Docker (Compose v2.30+), `git`, `git-lfs`, Python 3 and about 40 GB of free disk space, and an NVIDIA GPU with the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
+You need Linux with Docker (Compose v2.30+), `git`, `git-lfs`, Python 3 and about 40 GB of free disk space, and an NVIDIA GPU with at least 8 GB of VRAM and the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
 
 **1. Clone**
 
@@ -62,7 +62,7 @@ This repository:
     author = {Gambietz, Markus and Shams, Muntaha and Koelewijn, Anne D.},
     title = {{SIPP} 2.0: Personalized musculoskeletal models from monocular images},
     year = {2026},
-    url = {https://github.com/biomac-group/sipp-webapp},
+    url = {https://github.com/biomac-group/sipp2},
 }
 ```
 
@@ -88,10 +88,12 @@ SIPP 2.0 builds on third-party models and code whose licences or authors ask for
 
 - cite **SMPL**: Loper et al., "SMPL: A Skinned Multi-Person Linear Model", SIGGRAPH Asia 2015 ([citation](https://smpl.is.tue.mpg.de/modellicense.html)), as its licence requires;
 - cite **SKEL**: Keller et al., "From Skin to Skeleton: Towards Biomechanically Accurate 3D Digital Humans", SIGGRAPH Asia 2023 ([citation](https://skel.is.tue.mpg.de/license.html)), as its licence requires;
-- cite **SOMA**: Alvarado et al., "SOMA: From Surface Observations to Muscle Anatomy", ECCV 2026 ([citation](https://github.com/edualvarado/SOMA#citation)), when the SOMA tissue model is used;
+- cite **HIT**, the default tissue model: Keller et al., "HIT: Estimating Internal Human Implicit Tissues from the Body Surface", CVPR 2024 ([citation](https://github.com/MarilynKeller/HIT#citation)), as its authors ask;
 - acknowledge **SAM 3D Body** ([repository](https://github.com/facebookresearch/sam-3d-body)) as the SAM License requires.
 
-Please also cite, as good scientific practice, [HIT](https://github.com/MarilynKeller/HIT) (when the HIT tissue model is used), [MHR](https://github.com/facebookresearch/MHR) and [MoGe](https://github.com/microsoft/MoGe), and [OpenSim](https://simtk.org/projects/opensim).
+If you select the optional SOMA tissue model instead of HIT, cite **SOMA** in its place: Alvarado et al., "SOMA: From Surface Observations to Muscle Anatomy", ECCV 2026 ([citation](https://github.com/edualvarado/SOMA#citation)).
+
+Please also cite, as good scientific practice, [MHR](https://github.com/facebookresearch/MHR), [MoGe](https://github.com/microsoft/MoGe) and [OpenSim](https://simtk.org/projects/opensim).
 
 ## Licence
 

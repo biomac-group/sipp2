@@ -11,7 +11,7 @@ The [MIT License](LICENSE) of this repository covers only the code written for S
 | SIPP research code (Gambietz et al.) | `reference/src/`, `reference/scripts/`, `reference/tests/`, `reference/data/` | From <https://github.com/gambimar/sipp>. TODO (maintainers): that repository has no licence file. State the licence here before publishing. |
 | Rajagopal et al. (2016) full-body OpenSim model, adapted | `reference/data/resources/unscaled_generic*.osim` | Credits and publication are kept inside the model files. Check the licence of the original model on SimTK before redistribution. |
 | SMPL mesh topology (triangle list) and SMPL vertex indices | `reference/data/resources/smpl_faces.npy`, `landmarks.csv`, `avatar_head_faces.txt` | Derived from the SMPL model (Max Planck Society). Also published in gambimar/sipp. |
-| Picture-mode sample illustration | `frontend/public/sample_pose.png` | TODO (maintainers): confirm the source and licence of the image. |
+| Picture-mode sample illustration | `frontend/public/sample_pose.png` | Rendered for SIPP Web from the MHR body model (Meta, Apache-2.0) as shipped with SAM 3D Body (SAM License), with mean body shape and proportions. Only the pose comes from a SAM 3D Body reconstruction of a photo. |
 
 ## Not included: obtained by each user
 

@@ -3,7 +3,7 @@
 ## 1. First checks
 
 ```bash
-cd sipp-webapp
+cd sipp2
 
 docker compose ps
 curl http://localhost:8080/health

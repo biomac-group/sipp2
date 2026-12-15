@@ -8,7 +8,7 @@ The [README](../README.md) has the short version. This page explains each step, 
   - Docker Engine and Docker Compose v2.30 or newer;
   - `git`, `git-lfs` and Python 3.8+.
 - About 40 GB of free disk space: the Docker images take about 33 GB and the downloads about 5 GB.
-- An NVIDIA GPU with the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html). SAM 3D Body, which reconstructs the body from the photo, runs only on CUDA.
+- An NVIDIA GPU with at least 8 GB of VRAM and the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html). SAM 3D Body, which reconstructs the body from the photo, runs only on CUDA. This step needs the most memory: it peaked at 6.8 GB in our test. The other steps need about 5 GB or less.
 
 Tested on Ubuntu 24.04 with an RTX 4090.
 
@@ -17,8 +17,8 @@ Tested on Ubuntu 24.04 with an RTX 4090.
 ### 1. Clone
 
 ```bash
-git clone https://github.com/biomac-group/sipp-webapp.git
-cd sipp-webapp
+git clone https://github.com/biomac-group/sipp2.git
+cd sipp2
 git lfs pull
 ```
 

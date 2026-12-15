@@ -2679,7 +2679,7 @@ def run_sipp_web_pipeline(
 
     processing_log = {
         "job_id": job_id,
-        "mode": "SMPL_OPENSIM",
+        "mode": status.get("mode", "SMPL_OPENSIM"),
         "processor": "real_sipp_web_pipeline",
         "alignment_method": "smpl_fitting_skel_refit",
         "started_at": utc_now_iso(),
@@ -3106,6 +3106,9 @@ def run_sipp_web_pipeline(
             / "skel_surface.obj",
         )
 
+    processing_log["opensim_validation"] = json.loads(
+        paths["opensim_validation"].read_text(encoding="utf-8")
+    )
     processing_log["steps"].append(
         "Personalized OpenSim model written and validated"
     )
