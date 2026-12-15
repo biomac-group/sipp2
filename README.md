@@ -1,6 +1,6 @@
 # SIPP 2.0
 
-Turns a single photo into a personalised OpenSim model with shape-based segment inertial parameters ([SIPP](https://github.com/gambimar/sipp)).
+Turns a single photo into a personalised OpenSim model using shape-based inertial parameter personalization ([SIPP](https://github.com/gambimar/sipp)).
 
 ## Setup
 
