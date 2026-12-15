@@ -2079,8 +2079,39 @@ function BenchmarkPage() {
   );
 }
 
+// The current job is kept for this browser tab, so it survives a page refresh.
+// sessionStorage rather than localStorage: the token gives access to the
+// results, and must not outlive the tab on a shared computer.
+const CURRENT_JOB_KEY = "sipp-current-job";
+
+function loadCurrentJob(): { jobId: string; token: string } {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(CURRENT_JOB_KEY) || "null");
+    if (saved?.jobId && saved?.token) return saved;
+  } catch {
+    // Storage unavailable or unreadable: start without a job.
+  }
+
+  return { jobId: "", token: "" };
+}
+
+function saveCurrentJob(jobId: string, token: string) {
+  try {
+    if (jobId && token) {
+      sessionStorage.setItem(CURRENT_JOB_KEY, JSON.stringify({ jobId, token }));
+    } else {
+      sessionStorage.removeItem(CURRENT_JOB_KEY);
+    }
+  } catch {
+    // Storage unavailable: the job is still shown until the page is refreshed.
+  }
+}
+
 export default function App() {
-  const [activePage, setActivePage] = useState<Page>("home");
+  const [savedJob] = useState(loadCurrentJob);
+  const [activePage, setActivePage] = useState<Page>(
+    savedJob.jobId ? "processing" : "home"
+  );
   const [mode, setMode] = useState<Mode>("PICTURE_DIRECT_OPENSIM");
   const [gender, setGender] = useState<Gender>("female");
   const [bodyMassKg, setBodyMassKg] = useState("70");
@@ -2094,10 +2125,14 @@ export default function App() {
 
   const [deleteAfterDownload] = useState(false);
 
-  const [jobId, setJobId] = useState("");
-  const [accessToken, setAccessToken] = useState("");
+  const [jobId, setJobId] = useState(savedJob.jobId);
+  const [accessToken, setAccessToken] = useState(savedJob.token);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
+
+  useEffect(() => {
+    saveCurrentJob(jobId, accessToken);
+  }, [jobId, accessToken]);
 
   // Whether this server can run the Picture modes (picture service set up),
   // and on which device. null until the first answer arrives.
