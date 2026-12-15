@@ -38,6 +38,7 @@ import {
   TextField,
   Typography,
   LinearProgress,
+  Link,
 } from "@mui/material";
 import CloudUploadIcon from "@mui/icons-material/CloudUpload";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
@@ -325,9 +326,9 @@ const mriBenchmarkSummary: MriBenchmarkResult[] = [
 const modeLabels: Record<Mode, string> = {
   SMPL_OPENSIM: "SMPL + OpenSim (SIPP)",
   SMPL_ONLY: "SMPL processing only",
-  PICTURE_OPENSIM: "Picture + OpenSim (SIPP)",
+  PICTURE_OPENSIM: "Picture + OpenSim model",
   SMPL_DIRECT_OPENSIM: "SMPL + scaled generic model (SIPP)",
-  PICTURE_DIRECT_OPENSIM: "Picture + scaled generic model (SIPP)",
+  PICTURE_DIRECT_OPENSIM: "Picture only",
 };
 
 
@@ -350,7 +351,7 @@ function requiredText(mode: Mode) {
   }
 
   if (mode === "PICTURE_DIRECT_OPENSIM") {
-    return "Upload one full-body picture. SAM3D reconstructs the body surface, the generic OpenSim model is scaled to anatomical markers on it, then SIPP writes the personalised segment inertial parameters into it. No OpenSim model upload needed.";
+    return "Upload one full-body photo. The app reconstructs the body in 3D, scales a generic OpenSim model to it and writes personalised segment inertial parameters into that model.";
   }
 
   if (mode === "SMPL_OPENSIM") {
@@ -361,8 +362,15 @@ function requiredText(mode: Mode) {
     return "Required: SMPL .pkl or .npz file";
   }
 
-  return "Required: image .jpg/.png file and OpenSim .osim model";
+  return "Upload one full-body photo and your scaled OpenSim model. The app reconstructs the body in 3D and replaces the segment inertial parameters of your model with personalised ones; everything else in your model stays as it is.";
 }
+
+const modeWhen: Partial<Record<Mode, string>> = {
+  PICTURE_DIRECT_OPENSIM:
+    "Use this when you have no scaled OpenSim model, for example without marker data. The segment lengths then come from the photo, which is less accurate than marker-based scaling.",
+  PICTURE_OPENSIM:
+    "Use this when you already have an OpenSim model scaled to the participant, e.g. from the OpenSim Scale Tool or AddBiomechanics. It must use the Rajagopal full-body body set (pelvis, femur, tibia, …, humerus, ulna, radius, hand), as AddBiomechanics models do.",
+};
 
 function formatNumber(value: number | null | undefined, digits = 2) {
   if (value === null || value === undefined || !Number.isFinite(value)) {
@@ -423,69 +431,60 @@ function FileInput(props: {
   );
 }
 
-function PipelinePreview() {
+function HomePage(props: { onStart: () => void }) {
   const steps = [
-    "Body shape / image input",
-    "SMPL body-shape reconstruction",
-    "SKEL skeletal shape estimation",
-    "HIT tissue estimation",
-    "Body segmentation and BSIP estimation",
-    "Personalized OpenSim / MSK model",
+    ["Photo", "You upload one full-body photo, the participant's sex, body mass and height."],
+    ["3D body", "SAM 3D Body reconstructs the body surface from the photo; it is scaled to the measured height."],
+    ["Tissue", "HIT estimates how fat, lean tissue and bone are distributed inside the body."],
+    ["OpenSim model", "Segment masses, centres of mass and inertias are computed and written into an OpenSim model."],
   ];
 
-  return (
-    <Card variant="outlined">
-      <CardContent>
-        <Typography variant="h6" gutterBottom>
-          SIPP Processing Pipeline
-        </Typography>
-
-        <Stack spacing={1.2}>
-          {steps.map((step, index) => (
-            <Box key={step} display="flex" alignItems="center" gap={1}>
-              <Chip label={index + 1} size="small" />
-              <Typography variant="body2">{step}</Typography>
-            </Box>
-          ))}
-        </Stack>
-
-        <Divider sx={{ my: 2 }} />
-
-        <img
-          src="/visabstract.png"
-          alt="SIPP visual abstract"
-          className="preview-image"
-        />
-      </CardContent>
-    </Card>
-  );
-}
-
-function HomePage() {
   return (
     <Stack spacing={3}>
       <Card variant="outlined">
         <CardContent>
           <Stack spacing={2}>
-            <Box>
-              <Typography variant="h4" fontWeight={700} gutterBottom>
-                Shape-based Inertial Parameter Personalization
-              </Typography>
-
-              <Typography variant="body1" color="text.secondary">
-                SIPP creates participant-specific musculoskeletal models by
-                incorporating individual body shape into the estimation of body
-                segment inertial parameters (BSIPs).
-              </Typography>
-            </Box>
-
-            <Typography variant="body2" color="text.secondary">
-              Conventional musculoskeletal models are commonly scaled using
-              body segment lengths and total body mass. SIPP additionally uses
-              body shape and estimated internal tissue distribution to obtain
-              participant-specific segment mass, center of mass and inertia.
+            <Typography variant="h4" fontWeight={700}>
+              Personalised segment inertia from a single photo
             </Typography>
+
+            <Typography variant="body1" color="text.secondary">
+              Musculoskeletal models are usually scaled by segment lengths and
+              total body mass, so every participant gets the same mass
+              distribution. SIPP 2.0 estimates each participant's own segment
+              masses, centres of mass and inertias from their body shape,
+              using one ordinary photo instead of a 3D body scan.
+            </Typography>
+
+            <Box>
+              <Button variant="contained" onClick={props.onStart}>
+                Create a model
+              </Button>
+            </Box>
           </Stack>
+        </CardContent>
+      </Card>
+
+      <Card variant="outlined">
+        <CardContent>
+          <Typography variant="h6" fontWeight={600} gutterBottom>
+            How it works
+          </Typography>
+          <Grid container spacing={2}>
+            {steps.map(([title, text], index) => (
+              <Grid item xs={12} sm={6} md={3} key={title}>
+                <Stack direction="row" spacing={1} alignItems="flex-start">
+                  <Chip label={index + 1} size="small" />
+                  <Box>
+                    <Typography variant="subtitle2">{title}</Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {text}
+                    </Typography>
+                  </Box>
+                </Stack>
+              </Grid>
+            ))}
+          </Grid>
         </CardContent>
       </Card>
 
@@ -494,14 +493,13 @@ function HomePage() {
           <Card variant="outlined" sx={{ height: "100%" }}>
             <CardContent>
               <Typography variant="h6" fontWeight={600} gutterBottom>
-                Picture + OpenSim (SIPP)
+                {modeLabels.PICTURE_DIRECT_OPENSIM}
               </Typography>
-
-              <Typography variant="body2" color="text.secondary">
-                Upload a body image and an OpenSim model. SAM3D reconstructs
-                the body, MHR is converted to SMPL, measured height is applied,
-                and the complete SIPP pipeline generates a personalized
-                OpenSim model.
+              <Typography variant="body2" color="text.secondary" paragraph>
+                {requiredText("PICTURE_DIRECT_OPENSIM")}
+              </Typography>
+              <Typography variant="body2">
+                <strong>When to use:</strong> {modeWhen.PICTURE_DIRECT_OPENSIM}
               </Typography>
             </CardContent>
           </Card>
@@ -510,29 +508,43 @@ function HomePage() {
         <Grid item xs={12} md={6}>
           <Card variant="outlined" sx={{ height: "100%" }}>
             <CardContent>
-              <Typography
-                variant="h6"
-                fontWeight={600}
-                gutterBottom
-              >
-                Picture + scaled generic model (SIPP)
+              <Typography variant="h6" fontWeight={600} gutterBottom>
+                {modeLabels.PICTURE_OPENSIM}
               </Typography>
-
-              <Typography
-                variant="body2"
-                color="text.secondary"
-              >
-                Upload one full-body picture. SAM3D reconstructs the body,
-                the generic OpenSim model is scaled to anatomical markers on
-                it, and SIPP writes the personalized segment inertial
-                parameters into it. No OpenSim model upload needed.
+              <Typography variant="body2" color="text.secondary" paragraph>
+                {requiredText("PICTURE_OPENSIM")}
+              </Typography>
+              <Typography variant="body2">
+                <strong>When to use:</strong> {modeWhen.PICTURE_OPENSIM}
               </Typography>
             </CardContent>
           </Card>
         </Grid>
-</Grid>
+      </Grid>
 
-      <PipelinePreview />
+      <Card variant="outlined">
+        <CardContent>
+          <Typography variant="h6" fontWeight={600} gutterBottom>
+            How well it works
+          </Typography>
+          <Typography variant="body2" color="text.secondary" paragraph>
+            On treadmill walking data of five participants, both modes reduced
+            the inverse-dynamics residuals at the pelvis by about 13–14 % (force)
+            and 17–18 % (moment) compared with a scaled model with generic
+            inertial parameters. That is within about one percentage point of
+            SIPP with a 3D body scan. Front and front-oblique photos work best;
+            avoid pure side views.
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            Details: <Link href="https://github.com/biomac-group/sipp2/blob/main/docs/RESULTS.md" target="_blank" rel="noreferrer">results</Link>.
+            If you use the models, please cite{" "}
+            <Link href="https://doi.org/10.1371/journal.pone.0349886" target="_blank" rel="noreferrer">
+              Gambietz et al., PLOS ONE 2026
+            </Link>{" "}
+            and the <Link href="https://github.com/biomac-group/sipp2#citation" target="_blank" rel="noreferrer">tools it builds on</Link>.
+          </Typography>
+        </CardContent>
+      </Card>
     </Stack>
   );
 }
@@ -2464,11 +2476,11 @@ const canSubmit = useMemo(() => {
       <Stack spacing={3}>
         <Box>
           <Typography variant="h3" fontWeight={700}>
-            SIPP Web App
+            SIPP 2.0
           </Typography>
 
           <Typography variant="h6" color="text.secondary">
-            Shape-based Inertial Parameter Personalization for OpenSim models
+            Shape-based inertial parameter personalisation for OpenSim models
           </Typography>
         </Box>
 
@@ -2485,7 +2497,7 @@ const canSubmit = useMemo(() => {
         </Paper>
 
         {activePage === "home" ? (
-          <HomePage />
+          <HomePage onStart={() => setActivePage("processing")} />
         ) : activePage === "benchmark" ? (
           <BenchmarkPage />
         ) : (
@@ -2529,6 +2541,12 @@ const canSubmit = useMemo(() => {
                       </Select>
                     </FormControl>
 
+                    {modeWhen[mode] && (
+                      <Alert severity="info" icon={false}>
+                        <strong>When to use:</strong> {modeWhen[mode]}
+                      </Alert>
+                    )}
+
                     {pictureMode && pictureCaps && !pictureAvailable && (
                       <Alert severity="warning">
                         Picture modes are unavailable on this server.{" "}
@@ -2549,12 +2567,12 @@ const canSubmit = useMemo(() => {
                         }
                       >
                         <FormControl fullWidth required>
-                          <InputLabel id="gender-label">Gender</InputLabel>
+                          <InputLabel id="gender-label">Sex</InputLabel>
 
                           <Select
                             labelId="gender-label"
                             value={gender}
-                            label="Gender"
+                            label="Sex"
                             disabled={submitting}
                             onChange={(event) => {
                               setGender(event.target.value as Gender);
@@ -2659,15 +2677,15 @@ const canSubmit = useMemo(() => {
                           }}
                         >
                           <MenuItem value="hit">
-                            SIPP – HIT (Default)
+                            HIT (default, recommended)
                           </MenuItem>
 
                           <MenuItem value="soma">
-                            SIPP – SOMA
+                            SOMA
                           </MenuItem>
 
                           <MenuItem value="smpl">
-                            SMPL + No Internal Tissue Estimation
+                            None: uniform density
                           </MenuItem>
                         </Select>
                       </FormControl>
@@ -2677,7 +2695,8 @@ const canSubmit = useMemo(() => {
                         color="text.secondary"
                         sx={{ mt: 1, display: "block" }}
                       >
-                        Selected processing model: {tissueModel}
+                        How fat, muscle and bone are distributed inside the
+                        body. HIT gave the lowest residuals in our tests.
                       </Typography>
                     </Box>
                   )}
@@ -2724,61 +2743,31 @@ const canSubmit = useMemo(() => {
                           Picture guidelines
                         </Typography>
 
-                        <Grid container spacing={2} alignItems="flex-start">
-                          <Grid item xs={12} md={7}>
-                            <Stack spacing={1.5}>
-                              <Typography variant="body2">
-                                Upload one front-view, full-body photo in a
-                                clear T-pose.
-                              </Typography>
+                        <Stack spacing={1.5}>
+                          <Typography variant="body2">
+                            One full-body photo, taken like the photos we
+                            validated the app with:
+                          </Typography>
 
-                              <Typography variant="body2" color="text.secondary">
-                                • Face directly toward the camera
-                                <br />
-                                • Keep both arms straight out at shoulder height
-                                <br />
-                                • Keep your full body visible from head to feet
-                                <br />
-                                • Use good, even lighting and a plain background
-                                <br />
-                                • Wear fitted clothing if possible
-                              </Typography>
+                          <Typography variant="body2" color="text.secondary">
+                            • From the front, or up to about 45° to the side
+                            <br />
+                            • Standing upright, arms straight and held about
+                            30–45° away from the body (A-pose), feet apart
+                            <br />
+                            • The whole body visible, from head to feet
+                            <br />
+                            • Tight or minimal clothing, plain background, even
+                            lighting
+                          </Typography>
 
-                              <Alert severity="warning">
-                                Avoid side views, bent arms, loose clothing,
-                                mirror selfies, heavy shadows, or cropped body
-                                parts.
-                              </Alert>
-                            </Stack>
-                          </Grid>
-
-                          <Grid item xs={12} md={5}>
-                            <Box
-                              component="img"
-                              src="/sample_pose.png"
-                              alt="Example front-view T-pose"
-                              sx={{
-                                display: "block",
-                                width: "100%",
-                                maxHeight: 280,
-                                objectFit: "contain",
-                                borderRadius: 2,
-                                bgcolor: "grey.50",
-                              }}
-                            />
-                            <Typography
-                              variant="caption"
-                              color="text.secondary"
-                              sx={{
-                                display: "block",
-                                textAlign: "center",
-                                mt: 0.75,
-                              }}
-                            >
-                              Example of a valid input pose
-                            </Typography>
-                          </Grid>
-                        </Grid>
+                          <Alert severity="warning">
+                            Avoid side views (90°): the far arm is hidden, the
+                            results are clearly worse and jobs fail more often.
+                            Also avoid loose clothing, mirror selfies and
+                            cropped body parts.
+                          </Alert>
+                        </Stack>
 
                         <Box sx={{ mt: 2 }}>
                           <FileInput

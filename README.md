@@ -1,6 +1,6 @@
-# SIPP Web
+# SIPP 2.0
 
-Turns an SMPL body model or a single photo into a personalised OpenSim model with shape-based segment inertial parameters ([SIPP](https://github.com/gambimar/sipp)).
+Turns a single photo into a personalised OpenSim model with shape-based segment inertial parameters ([SIPP](https://github.com/gambimar/sipp)).
 
 ## Setup
 
@@ -39,21 +39,21 @@ To use another port, for example because port 8080 is taken, set `SIPP_PORT` in 
 
 ```bash
 SIPP_PORT=8081         # the page is then at http://localhost:8081
-SIPP_REDIS_PORT=6380   # only if 6379 is taken too, e.g. by a second copy of SIPP Web
+SIPP_REDIS_PORT=6380   # only if 6379 is taken too, e.g. by a second copy of SIPP 2.0
 ```
 
 For details, optional parts and everyday use, see [docs/SETUP.md](docs/SETUP.md). If something goes wrong, see [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ## More
 
-- [Results](docs/RESULTS.md): SIPP 2 vs SIPP, and where to take the picture from
+- [Results](docs/RESULTS.md): SIPP 2.0 vs SIPP, and where to take the picture from
 - [Scientific pipeline](docs/SCIENTIFIC_PIPELINE.md): what the modes do
 - [External assets](docs/EXTERNAL_ASSETS.md): downloads, licences, pinned versions
 - [Architecture](docs/ARCHITECTURE.md) and [Development](docs/DEVELOPMENT.md)
 
 ## Citation
 
-If you use SIPP Web, please cite this repository and the original SIPP paper.
+If you use SIPP 2.0, please cite this repository and the original SIPP paper.
 
 This repository:
 
@@ -84,7 +84,7 @@ The original SIPP paper:
 }
 ```
 
-SIPP Web builds on third-party models and code whose licences or authors ask for credit. Publications that use SIPP Web must also:
+SIPP 2.0 builds on third-party models and code whose licences or authors ask for credit. Publications that use SIPP 2.0 must also:
 
 - cite **SMPL**: Loper et al., "SMPL: A Skinned Multi-Person Linear Model", SIGGRAPH Asia 2015 ([citation](https://smpl.is.tue.mpg.de/modellicense.html)), as its licence requires;
 - cite **SKEL**: Keller et al., "From Skin to Skeleton: Towards Biomechanically Accurate 3D Digital Humans", SIGGRAPH Asia 2023 ([citation](https://skel.is.tue.mpg.de/license.html)), as its licence requires;
@@ -95,4 +95,4 @@ Please also cite, as good scientific practice, [HIT](https://github.com/MarilynK
 
 ## Licence
 
-The code written for SIPP Web is MIT-licensed ([LICENSE](LICENSE)). Third-party code, models and data keep their own licences, several of them non-commercial only; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The code written for SIPP 2.0 is MIT-licensed ([LICENSE](LICENSE)). Third-party code, models and data keep their own licences, several of them non-commercial only; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

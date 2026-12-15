@@ -1,6 +1,6 @@
-# SIPP 2 vs SIPP
+# SIPP 2.0 vs SIPP
 
-SIPP 2 builds the body from a single photo, where the original SIPP needed a 3D body scan. We compared both against a conventionally scaled OpenSim model with generic segment inertial parameters, the **baseline**.
+SIPP 2.0 builds the body from a single photo, where the original SIPP needed a 3D body scan. We compared both against a conventionally scaled OpenSim model with generic segment inertial parameters, the **baseline**.
 
 All models were tested on the same treadmill walking data. The comparison measure is the inverse-dynamics residuals at the pelvis: smaller residuals mean the model's mass distribution fits the measured motion and ground forces better.
 
@@ -8,18 +8,18 @@ All models were tested on the same treadmill walking data. The comparison measur
 |---|---|---|---|---|
 | Baseline: scaled OpenSim model, generic inertial parameters | markers | 8.23 | 3.13 | – |
 | **OpenSim model + SIPP** | 3D body scan | 7.08 | 2.57 | **−14.0 % / −17.9 %** |
-| **OpenSim model + SIPP 2** (*Picture + OpenSim*) | one photo, front | 7.14 | 2.60 | **−13.2 % / −17.1 %** |
+| **OpenSim model + SIPP 2.0** (*Picture + OpenSim*) | one photo, front | 7.14 | 2.60 | **−13.2 % / −17.1 %** |
 | | one photo, back (best view) | 7.04 | 2.57 | −14.4 % / −18.0 % |
-| **SIPP 2 without OpenSim model** (*Picture + scaled generic model*) | one photo, front | 7.12 | 2.58 | **−13.4 % / −17.5 %** |
+| **SIPP 2.0 without OpenSim model** (*Picture + scaled generic model*) | one photo, front | 7.12 | 2.58 | **−13.4 % / −17.5 %** |
 | | one photo, 30° (best view) | 7.09 | 2.57 | −13.8 % / −17.8 % |
 
 All rows use the HIT tissue model.
 
-**OpenSim model + SIPP 2 scores** within about one point of the 3D-scan version: a single photo replaces the body scanner almost without loss.
+**OpenSim model + SIPP 2.0 scores** within about one point of the 3D-scan version: a single photo replaces the body scanner almost without loss.
 
 **OpenSim model + SIPP scores** −14 % / −18 % with the 3D scan. The original paper's erratum reports −18 % / −20 %. The difference comes from the local copy of one participant's data, see *Method* below.
 
-**SIPP 2 without OpenSim model scores** practically the same as with an uploaded model. The app scales a generic OpenSim model to the body reconstructed from the photo, so a photo, body mass and height are enough; no marker-based scaling is needed beforehand.
+**SIPP 2.0 without OpenSim model scores** practically the same as with an uploaded model. The app scales a generic OpenSim model to the body reconstructed from the photo, so a photo, body mass and height are enough; no marker-based scaling is needed beforehand.
 
 SOMA instead of HIT improves the force about 1–2 points less. The moment is similar with an uploaded OpenSim model and about 2 points worse without one. HIT is therefore the default.
 
@@ -46,7 +46,7 @@ The photos were taken from all around the participant: 0° is the front, 90° th
 
 Change in residuals vs baseline (force / moment, %), five participants. These numbers use uncleaned ground forces, which lowers the moment improvement by about three points but not the ranking:
 
-| View | OpenSim model + SIPP 2 (HIT) | SIPP 2 without OpenSim model (HIT) |
+| View | OpenSim model + SIPP 2.0 (HIT) | SIPP 2.0 without OpenSim model (HIT) |
 |---|---|---|
 | 0° front | −13.2 / −14.2 | −13.4 / −14.6 |
 | 30° | −13.9 / −14.7 | −13.8 / −14.9 |
