@@ -20,7 +20,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import os
+import pickle
 import shutil
+import struct
 import subprocess
 import sys
 import tarfile
@@ -36,6 +38,7 @@ REFERENCE = ROOT / "reference"
 SKEL_DIR = REFERENCE / "SKEL"
 SMPL_FITTING_DIR = REFERENCE / "SMPL-Fitting"
 HIT_DIR = REFERENCE / "HIT"
+SMPL_FACES = REFERENCE / "data" / "resources" / "smpl_faces.npy"
 
 # --------------------------------------------------------------------------
 # Pinned third-party code
@@ -74,6 +77,7 @@ KNOWN_SHA256 = {
     "SMPL_MALE.pkl": "ed4d55bb3041fefc6f73b70694d6c8edc1020c0d07340be5cc651cae2c6a6ae3",
     "SMPL_FEMALE.pkl": "6d4a1791b6b94880397e1a3a4539b703a228d2150c57de7b288389a8115f4ef0",
     "SMPL_NEUTRAL.pkl": "4924f235e63f7c5d5b690acedf736419c2edb846a2d69fc0956169615fa75688",
+    "smpl_faces.npy": "7ee8e99db736acf178a6078ab5710ca942edc3738d34c72f41a35c40b370e045",
     "skel_male.pkl": "5da67c629475e2bf8cf564763e3454e61f1e15f7793f1c9d99359f3d728b6066",
     "skel_female.pkl": "dfe29f1736a7161b204a6d2ece2943f6b3135996f5ad77df3dcfa196f6821b40",
     "hit_male/config.yaml": "1cc259057a02c1177844484f0069f227e34f6e23cc02af68163d81fd3b7cc559",
@@ -143,6 +147,7 @@ def sha256(path: Path) -> str:
 
 
 def is_lfs_pointer(path: Path) -> bool:
+    """Hugging Face downloads made with git but without git-lfs contain only pointers."""
     try:
         if path.stat().st_size > 1024:
             return False
@@ -310,6 +315,42 @@ def install_hit(source: Path, stack: list) -> None:
             copy_file(src, target / extra)
 
 
+class PickledObject:
+    """Stands in for every class in a SMPL model file, so that reading the file
+    needs no numpy, scipy or chumpy and runs no code from it."""
+    def __init__(self, *args) -> None:
+        self.args, self.state = args, None
+
+    def __setstate__(self, state) -> None:
+        self.state = state
+
+
+class SmplUnpickler(pickle.Unpickler):
+    def find_class(self, module: str, name: str):
+        return PickledObject
+
+
+def write_smpl_faces() -> None:
+    """Write the triangle list of the SMPL mesh as a .npy file. It is the same
+    in all SMPL models and may not be redistributed with this repository."""
+    if SMPL_FACES.is_file() and sha256(SMPL_FACES) == KNOWN_SHA256["smpl_faces.npy"]:
+        return
+    model = next((p for p in (SKEL_DIR / "models" / "smpl" / name for name in SMPL_GENDERS) if p.is_file()), None)
+    if model is None:
+        return
+    with model.open("rb") as handle:
+        faces = SmplUnpickler(handle, encoding="latin1").load()["f"]
+    _, shape, dtype, fortran_order, data = faces.state  # state of a pickled numpy array
+    if tuple(shape) != (13776, 3) or dtype.args[0] != "u4" or fortran_order:
+        die(f"unexpected triangle list in {model}; use SMPL for Python v1.1.0")
+    header = "{'descr': '<u4', 'fortran_order': False, 'shape': (13776, 3), }"
+    header = header.ljust(117) + "\n"  # the data starts at a multiple of 64 bytes
+    SMPL_FACES.parent.mkdir(parents=True, exist_ok=True)
+    SMPL_FACES.write_bytes(b"\x93NUMPY\x01\x00" + struct.pack("<H", len(header))
+                           + header.encode("latin1") + data.encode("latin1"))
+    info(f"  wrote {SMPL_FACES.relative_to(ROOT)} from {model.name}")
+
+
 def link_smpl_fitting_models() -> None:
     """SMPL-Fitting and HIT read SMPL/SKEL from SMPL-Fitting/data/body_models."""
     if not SMPL_FITTING_DIR.is_dir():
@@ -350,6 +391,7 @@ def install(args: argparse.Namespace, found: dict[str, Path] | None = None) -> N
         if hit:
             install_hit(hit, stack)
         link_smpl_fitting_models()
+        write_smpl_faces()
     finally:
         for tmp in stack:
             tmp.cleanup()
@@ -666,7 +708,7 @@ class Report:
             self.error(label, f"missing: {path}")
             return
         if is_lfs_pointer(path):
-            self.error(label, "Git LFS pointer, not the real file: run 'git lfs pull' (repository files) or re-run 'install'")
+            self.error(label, "placeholder of an incomplete download (Git LFS pointer), not the real file: download it again")
             return
         if key and self.hashes:
             if sha256(path) != KNOWN_SHA256[key]:
@@ -713,6 +755,7 @@ def check(args: argparse.Namespace) -> int:
         rep.file(SKEL_DIR / "models" / "smpl" / target, f"SKEL/models/smpl/{target}", target)
         rep.file(SMPL_FITTING_DIR / "data" / "body_models" / "smpl" / target,
                  f"SMPL-Fitting/data/body_models/smpl/{target}", target)
+    rep.file(SMPL_FACES, "data/resources/smpl_faces.npy (written by 'install')", "smpl_faces.npy")
 
     print("SKEL models (skel.is.tue.mpg.de, skel_models_v1.1.zip)")
     for name in ("skel_male.pkl", "skel_female.pkl"):
@@ -738,7 +781,7 @@ def check(args: argparse.Namespace) -> int:
                 rep.warn(f"HIT/pretrained/{key}", "not the validated checkpoint file name")
 
     print("Repository resources")
-    rep.file(REFERENCE / "data" / "resources" / "smpl_faces.npy", "data/resources/smpl_faces.npy")
+    rep.file(HIT_DIR / "hit" / "assets" / "v2p.pkl", "HIT/hit/assets/v2p.pkl")
     rep.file(REFERENCE / "data" / "resources" / "unscaled_generic.osim", "data/resources/unscaled_generic.osim")
 
     soma = soma_dir()

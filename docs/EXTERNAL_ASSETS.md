@@ -8,7 +8,7 @@ Licence summaries below are for orientation only; the licence text on each proje
 
 | What | Where to get it | Installed to | Needed for |
 |---|---|---|---|
-| SMPL body model v1.1.0 | <https://smpl.is.tue.mpg.de> (register) → *SMPL for Python*, `SMPL_python_v.1.1.0.zip` | `reference/SKEL/models/smpl/`, `reference/SMPL-Fitting/data/body_models/smpl/` | all modes |
+| SMPL body model v1.1.0 | <https://smpl.is.tue.mpg.de> (register) → *SMPL for Python*, `SMPL_python_v.1.1.0.zip` | `reference/SKEL/models/smpl/`, `reference/SMPL-Fitting/data/body_models/smpl/`; the triangle list `reference/data/resources/smpl_faces.npy` is created from it | all modes |
 | SKEL model v1.1 | <https://skel.is.tue.mpg.de> (register) → `skel_models_v1.1.zip` | `reference/SKEL/models/skel_models_v1.1/` | SMPL/Picture + OpenSim |
 | SKEL code | <https://github.com/MarilynKeller/SKEL>, pinned commit + `patches/skel-sipp-webapp.patch` | `reference/SKEL/` (cloned by `setup.py`) | SMPL/Picture + OpenSim |
 | SMPL-Fitting code + pyTorchChamferDistance submodule | <https://github.com/gambimar/SMPL-Fitting> (fork of DavidBoja/SMPL-Fitting), pinned commit | `reference/SMPL-Fitting/` (cloned by `setup.py`) | SMPL/Picture + OpenSim |
@@ -24,7 +24,7 @@ Code that **is** included in this repository, with its own licence kept in place
 
 ## Setup
 
-Requirements on the host: `git`, Python ≥ 3.8 (standard library only), and Git LFS for the few small binaries in this repository (`git lfs pull`).
+Requirements on the host: `git` and Python ≥ 3.8 (standard library only).
 
 1. Download, after registering and accepting each licence, into `assets/`:
    - `SMPL_python_v.1.1.0.zip` (SMPL website, *SMPL for Python* → version 1.1.0, the one with male, female **and neutral** models);

@@ -178,6 +178,7 @@ RUN /usr/bin/python3 -m pip install \
     --break-system-packages \
     --target /app/blender_site \
     "cffi==1.17.1" \
+    "manifold3d==4.0.0" \
     "mapbox-earcut==1.0.3" \
     "numpy==1.26.4" \
     "pandas==2.2.3" \
@@ -204,7 +205,7 @@ RUN /usr/bin/python3 -m pip install \
     --extra-index-url https://download.pytorch.org/whl/cpu
 
 RUN blender --background --python-expr \
-    "import sys; sys.path.insert(0, '/app/blender_site'); import numpy, pandas, scipy, torch, trimesh, pymeshfix, skimage; print('Blender dependency validation: OK'); print('NumPy:', numpy.__version__); print('Torch:', torch.__version__)"
+    "import sys; sys.path.insert(0, '/app/blender_site'); import numpy, pandas, scipy, torch, trimesh, pymeshfix, skimage, manifold3d; print('Blender dependency validation: OK'); print('NumPy:', numpy.__version__); print('Torch:', torch.__version__)"
 
 ENV BLENDER_EXECUTABLE=/usr/bin/blender \
     BLENDER_SITE_DIR=/app/blender_site

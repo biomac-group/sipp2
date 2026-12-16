@@ -132,6 +132,13 @@ surface-distance metrics
 
 The purpose is to detect large scale/coordinate/fitting failures before inertial parameters are written to OpenSim.
 
+In the HIT and SMPL pipelines, `estimate_bsip.py` then:
+
+1. **removes the remaining offset between skin and skeleton:** SMPL and SKEL skins share their vertices, so SKEL is moved by their mean difference over trunk and legs. The fit can stop several millimetres short, which would shift the center of mass of every segment;
+2. **clips the HIT tissues to the skin** (`clip_mesh.py`, HIT only): fat, lean tissue and bone are intersected with the skin using [manifold3d](https://github.com/elalish/manifold), because Blender can lose tissue when a mesh intersects itself. These tissues are also cut into segments with manifold3d; skin and SKEL bones are cut with Blender. Broken shells are dropped; the job stops if they hold more than 2 % of the tissue volume;
+3. **adjusts the cut planes next to the arms** (`adjust_arm_planes` in `segment.py`): shoulder, forearm, hand and thigh planes are turned as little as possible so that trunk and thigh skin stays out of the arms, even when they hang close to the body;
+4. **removes stray pieces** of other body parts from the arms and feet after cutting.
+
 ## 8. SOMA integration
 
 The SOMA implementation uses the fixed SOMA S1 T-pose anatomical template and participant-specific geometry.
@@ -307,6 +314,17 @@ Marker aliases adapt the setup's marker names to the names generated from the SM
 
 OpenSim then compares participant marker distances with the generic model's corresponding measurements and computes the segment scale factors.
 
+| Segments | Measured distance |
+|---|---|
+| torso | shoulder – PSIS |
+| pelvis | ASIS – ASIS |
+| thigh, patella | ASIS – knee |
+| shank, talus | knee – ankle |
+| foot | heel – toe |
+| upper arm, forearm, hand | elbow – wrist |
+
+The whole arm uses one factor, because the SMPL shoulder landmark does not match the model's shoulder marker and cannot be used to measure the upper arm.
+
 ### 14.4 Direct outputs
 
 ```text
@@ -361,4 +379,5 @@ Important limitations include:
 - approximation introduced by MHR-to-SMPL conversion;
 - error propagation across multi-stage full-SIPP workflows;
 - dependence on the correctness of anatomical landmark mappings for direct scaling;
-- validation cohorts are research-scale rather than population-level clinical validation;
+- the planes that cut the body into segments can leave a little tissue out of every segment, for example about 120 ml of thigh fat in one of the photos of the [benchmark](RESULTS.md);
+- validation cohorts are research-scale rather than population-level clinical validation.

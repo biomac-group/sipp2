@@ -1,17 +1,16 @@
 # SIPP 2.0
 
-Turns a single photo into a personalised OpenSim model using shape-based inertial parameter personalization ([SIPP](https://github.com/gambimar/sipp)).
+![From one photo to a 3D body, its tissues and a personalised OpenSim model, with screenshots of the web app](docs/images/overview.png)
 
 ## Setup
 
-You need Linux with Docker (Compose v2.30+), `git`, `git-lfs`, Python 3 and about 40 GB of free disk space, and an NVIDIA GPU with at least 8 GB of VRAM and the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
+You need Linux (or Windows via WSL2, untested) with Docker (Compose v2.30+), `git`, Python 3 and about 40 GB of free disk space, and an NVIDIA GPU with at least 8 GB of VRAM and the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
 
 **1. Clone**
 
 ```bash
 git clone https://github.com/biomac-group/sipp2.git
 cd sipp2
-git lfs pull
 ```
 
 **2. Download the models into `assets/`.** Each needs a free registration; keep the zips as they are.
@@ -47,6 +46,7 @@ For details, optional parts and everyday use, see [docs/SETUP.md](docs/SETUP.md)
 ## More
 
 - [Results](docs/RESULTS.md): SIPP 2.0 vs SIPP, and where to take the picture from
+- [Best photo angle](docs/RESULTS.md#best-photo-angle): recommendations for optimal image capture
 - [Scientific pipeline](docs/SCIENTIFIC_PIPELINE.md): what the modes do
 - [External assets](docs/EXTERNAL_ASSETS.md): downloads, licences, pinned versions
 - [Architecture](docs/ARCHITECTURE.md) and [Development](docs/DEVELOPMENT.md)

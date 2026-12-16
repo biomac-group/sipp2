@@ -1,9 +1,13 @@
+import json
+import os
 import numpy as np
 import sys
 from SKEL.skel import kin_skel
 import trimesh
 import pymeshfix
-from src.bodyscan.bisect_blender import bisect_and_repair_mesh
+from scipy.optimize import minimize
+from scipy.spatial import ConvexHull, cKDTree
+from src.bodyscan.bisect_blender import bisect_and_repair_mesh, bisect_and_repair_mesh_sequence
 
 
 all_bodies = ['toes_r', 'calcn_r', 'tibia_r', 'femur_r', 'pelvis', 'lumbar_body', 'humerus_r','ulna_r', 'hand_r',
@@ -259,6 +263,38 @@ cut_per_segment = {
         }
     },
 } # Time to test this before going further
+
+
+def remove_stray_pieces(result_meshes, joints, outer_mesh):
+    """
+    The cut planes are infinite, so a segment can also contain a slice of the waist (ulna), of the foot (hand)
+    or of the knee (toes). Keep only the outer piece around the limb, and the inner tissue that belongs to it.
+    :param result_meshes: Dictionary of cut meshes, [mesh_name][body]; changed in place
+    :param joints: Joint positions, shape (N, 3)
+    :param outer_mesh: Name of the outermost mesh (skin)
+    """
+    distal_joint = {'humerus': 'ulna', 'ulna': 'hand', 'hand': 'hand', 'calcn': 'toes', 'toes': 'toes'}
+    for body in all_bodies:
+        segment_name, _, side = body.partition('_')
+        if segment_name not in distal_joint:
+            continue
+        outer_pieces = list(result_meshes[outer_mesh][body].split(only_watertight=False))
+        if len(outer_pieces) < 2:
+            continue
+        # The limb is the piece closest to the middle of the bone
+        center = parse_entry([segment_name, distal_joint[segment_name]], joints, side)
+        trees = [cKDTree(piece.vertices) for piece in outer_pieces]
+        limb = np.argmin([tree.query(center)[0] for tree in trees])
+        print(f"{body}: removing {len(outer_pieces) - 1} piece(s) that are not part of the limb")
+        for mesh_name in result_meshes:
+            if mesh_name == outer_mesh:
+                result_meshes[mesh_name][body] = outer_pieces[limb]
+                continue
+            kept = [piece for piece in result_meshes[mesh_name][body].split(only_watertight=False)
+                    if np.argmin([tree.query(piece.vertices)[0].mean() for tree in trees]) == limb]
+            result_meshes[mesh_name][body] = trimesh.util.concatenate(kept) if kept else empty_fallback_mesh()
+
+
 def empty_fallback_mesh():
     return trimesh.Trimesh(
         vertices=np.zeros((4, 3)),
@@ -357,6 +393,108 @@ def parse_normal(normal, joints, side):
         raise ValueError("Unknown normal type")
 
 
+def get_plane(body, cut_idx, joints):
+    """ Normal (towards the segment) and a point of a cut plane """
+    segment_name, side = split_body_name(body)
+    cut = cut_per_segment[segment_name][cut_idx]
+    return parse_normal(cut['normal'], joints, side), parse_entry(cut['joint'], joints, side)
+
+
+def split_body_name(body):
+    """ 'ulna_l' -> ('ulna', 'l'); bodies without a side use the right side """
+    if body[-2:] in ["_m", "_l", "_r"]:
+        segment_name, side = body.split("_")
+        return segment_name, side
+    return body, "r"
+
+
+# === Cut planes next to the arms ===
+# The planes in cut_per_segment only depend on the joints. With the arms close to the body, they cut through the
+# arm itself or include a part of the trunk. adjust_arm_planes moves each of these planes as little as needed, so
+# that the labelled SMPL skin of the two body parts ends up on the correct sides. If it already does, the plane is
+# not changed.
+SMPL_LABELS = os.path.join("SMPL-Fitting", "smpl_vert_segmentation.json")
+N_SMPL_VERTICES = 6890
+LENGTH_SCALE = 0.2 # m, an offset of this size counts as much as a tilt of about 1 rad
+VIOLATION_WEIGHT = 1e4 # High: staying at the original plane only matters if the skin is already separated
+SHOULDER_SHARE = 1 / 3 # Upper part of the upper arm that the shoulder plane may cut through
+SHOULDER_RADIUS = 0.12 # m, trunk skin this close to the shoulder joint may be cut as well
+TRUNK = ['hips', 'spine', 'spine1', 'spine2']
+
+
+def load_labels():
+    with open(SMPL_LABELS) as f:
+        return {name: np.array(idx) for name, idx in json.load(f).items()}
+
+
+def skel_offset(smpl_vertices, skel_vertices):
+    """
+    Remaining offset between the SMPL and SKEL skins, which share their vertices. Arms and head are not part of the fit
+    """
+    idx = np.unique(np.concatenate([v for name, v in load_labels().items()
+                                    if not any(part in name for part in ('Arm', 'Hand', 'head', 'neck'))]))
+    return (smpl_vertices[idx] - skel_vertices[idx]).mean(axis=0)
+
+
+def separate(normal, point, keep, remove):
+    """
+    Plane closest to the given one that has the points to keep on its positive side and the others on the negative
+    :return: normal and a point on the plane
+    """
+    n0 = normal / np.linalg.norm(normal)
+    keep, remove = (keep - point) / LENGTH_SCALE, (remove - point) / LENGTH_SCALE
+    if (keep @ n0 >= 0).all() and (remove @ n0 <= 0).all():
+        return normal, point
+    keep, remove = keep[ConvexHull(keep).vertices], remove[ConvexHull(remove).vertices] # Inner points do not matter
+
+    def loss(x):
+        v_keep, v_remove = np.minimum(keep @ x[:3] + x[3], 0), np.maximum(remove @ x[:3] + x[3], 0)
+        value = np.sum((x[:3] - n0) ** 2) + x[3] ** 2
+        value += VIOLATION_WEIGHT * (np.mean(v_keep ** 2) + np.mean(v_remove ** 2))
+        g_keep, g_remove = 2 * VIOLATION_WEIGHT * v_keep / len(keep), 2 * VIOLATION_WEIGHT * v_remove / len(remove)
+        grad = np.append(2 * (x[:3] - n0) + g_keep @ keep + g_remove @ remove, 2 * x[3] + g_keep.sum() + g_remove.sum())
+        return value, grad
+
+    x = minimize(loss, np.append(n0, 0.0), jac=True, method="L-BFGS-B", options={"maxiter": 2000}).x
+    length = np.linalg.norm(x[:3])
+    n, d = x[:3] / length, x[3] / length * LENGTH_SCALE
+    return n, point - d * n
+
+
+def adjust_arm_planes(vertices, joints):
+    """
+    :param vertices: Skin vertices in SMPL order, shape (6890, 3)
+    :param joints: Joint positions, shape (N, 3)
+    :return: {(body, cut index): (normal, point)} for every plane next to an arm
+    """
+    labels = load_labels()
+    part = lambda *names: vertices[np.unique(np.concatenate([labels[name] for name in names]))]
+    original = lambda body, cut_idx: get_plane(body, cut_idx, joints)
+    trunk = part(*TRUNK)
+    planes = {}
+    for side, name, other, mirrored_cut in (("r", "right", "left", 1), ("l", "left", "right", 2)):
+        arm, forearm = part(f"{name}Arm"), part(f"{name}ForeArm")
+        hand = part(f"{name}Hand", f"{name}HandIndex1")
+        thigh = part(f"{name}UpLeg")
+        # The part of the upper arm away from the shoulder
+        shoulder, elbow = parse_entry("humerus", joints, side), parse_entry("ulna", joints, side)
+        along = (arm - shoulder) @ (elbow - shoulder) / np.sum((elbow - shoulder) ** 2)
+        arm = arm[along > SHOULDER_SHARE]
+        # Shoulder: upper arm and torso share this plane, so that no tissue is lost or counted twice
+        far_trunk = trunk[np.linalg.norm(trunk - shoulder, axis=1) > SHOULDER_RADIUS]
+        normal, point = separate(*original(f"humerus_{side}", 0), np.vstack([arm, forearm, hand]), far_trunk)
+        planes[f"humerus_{side}", 0] = (normal, point)
+        planes["lumbar_body", mirrored_cut] = (-normal, point)
+        # Forearm and hand against everything else
+        legs = part(*[f"{s}{p}" for s in (name, other) for p in ("UpLeg", "Leg", "Foot", "ToeBase")])
+        other_arm = part("head", *[f"{other}{p}" for p in ("Arm", "ForeArm", "Hand", "HandIndex1")])
+        rest = np.vstack([trunk, legs, other_arm])
+        planes[f"ulna_{side}", 2] = separate(*original(f"ulna_{side}", 2), forearm, rest)
+        planes[f"hand_{side}", 1] = separate(*original(f"hand_{side}", 1), hand, rest)
+        planes[f"femur_{side}", 4] = separate(*original(f"femur_{side}", 4), thigh, np.vstack([forearm, hand]))
+    return planes
+
+
 def parse_mask(mask, joints, side, mesh):
     normal = parse_normal(mask['normal'], joints, side)
     joint = parse_entry(mask['joint'], joints, side)
@@ -368,12 +506,13 @@ def parse_mask(mask, joints, side, mesh):
     return face_idx
 
 
-def cut_segment(segment_name, meshes, joints, allow_convex_hull="default", try_fix=True, split_first=False, mesh_name=None):
+def cut_segment(segment_name, meshes, joints, allow_convex_hull="default", try_fix=True, split_first=False, mesh_name=None, planes=None):
     """
         Inputs:
             segment_name: str, the name of the segment
             meshes: list of trimesh.Trimesh, the meshes to cut
             joints: torch.Tensor, the joints, shape (N, 3)
+            planes: dict, {(body, cut index): (normal, point)}, replaces the planes of cut_per_segment
         Outputs:
             trimesh.Trimesh
     """
@@ -390,10 +529,8 @@ def cut_segment(segment_name, meshes, joints, allow_convex_hull="default", try_f
                 print(f"Warning: unusable input mesh for {segment_name}: {e}")
         meshes = fixed_meshes
 
-    if segment_name[-2:] in ["_m", "_l", "_r"]:
-        segment_name, side = segment_name.split("_")
-    else:
-        side = "r"
+    body = segment_name
+    segment_name, side = split_body_name(body)
 
     if segment_name not in cut_per_segment:
         if segment_name != "torso":
@@ -413,6 +550,8 @@ def cut_segment(segment_name, meshes, joints, allow_convex_hull="default", try_f
         cuts[cut_idx] = {}
         cuts[cut_idx]['normal'] = parse_normal(cut['normal'], joints, side) #+ 1e-3 * np.random.randn(3)
         cuts[cut_idx]['joint'] = parse_entry(cut['joint'], joints, side) #+ 1e-3 * np.random.randn(3)
+        if planes and (body, cut_idx) in planes:
+            cuts[cut_idx]['normal'], cuts[cut_idx]['joint'] = planes[body, cut_idx]
         # Check if mask is present
         if 'safety_cut' in cut:
             cuts[cut_idx]['safety_cut'] = cut['safety_cut']
@@ -428,9 +567,7 @@ def cut_segment(segment_name, meshes, joints, allow_convex_hull="default", try_f
 
         safety_copy = mesh.copy()
         if not split_first:
-            bpy_obj = None
             for cut_idx, cut in cuts.items():
-                # Cut the mesh
                 if 'safety_cut' in cut:
                     try:
                         safety_result = ensure_trimesh(safety_copy).slice_plane(
@@ -442,14 +579,7 @@ def cut_segment(segment_name, meshes, joints, allow_convex_hull="default", try_f
                         cut_meshes.append(safety_result)
                     except Exception as e:
                         print(f"Warning: safety cut failed for {segment_name} cut {cut_idx}: {e}. Skipping safety cut.")
-                try:
-                    #mesh = mesh.slice_plane(plane_origin=cut['joint'], plane_normal=cut['normal'], cap=True, engine='triangle', split_objects=True)
-                    mesh, bpy_obj = bisect_and_repair_mesh(mesh, plane_origin=cut['joint'], plane_normal=-cut['normal'], blender_object=bpy_obj)
-                    mesh = ensure_trimesh(mesh)
-                except Exception as e:
-                    mesh = trimesh.Trimesh(vertices=np.zeros((4, 3)), faces=np.array([[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 2, 3]]))
-                    print(f"Error slicing mesh {segment_name} with cut {cut_idx}: {e}, replacing with empty mesh")
-                #mesh = trimesh.intersections.slice_mesh_plane(mesh, cut['normal'], cut['joint'], cap=True,engine="triangle").process(validate=True) # Performs a lot worse
+            mesh = bisect_and_repair_mesh_sequence(mesh, [(-cut['normal'], cut['joint']) for cut in cuts.values()])
             if mesh.is_watertight:
                 cut_meshes.append(mesh)
             else:

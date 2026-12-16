@@ -51,14 +51,6 @@ for required_path in ${required_paths}; do
   fi
 done
 
-# Git LFS pointer files are text and should not reach the scientific worker.
-if head -n 1 "${REFERENCE_DIR}/data/resources/smpl_faces.npy" 2>/dev/null \
-  | grep -q "git-lfs.github.com/spec"; then
-  echo "ERROR: smpl_faces.npy is still a Git LFS pointer." >&2
-  echo "Run 'git lfs pull' on the host before starting the worker." >&2
-  exit 1
-fi
-
 # Build LEAP's native extensions from the read-only reference mount
 # inside a writable temporary folder, then copy the compiled package
 # into /app/vendor.

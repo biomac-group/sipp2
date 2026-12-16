@@ -3,8 +3,6 @@ from zstandard.backend_cffi import new_nonzero
 
 from src.bodyscan import segment
 from SKEL.skel import kin_skel
-from scipy.spatial.transform import Rotation as R
-import trimesh.transformations as tf
 import trimesh
 import numpy as np
 
@@ -96,42 +94,43 @@ def estimate_bsip(result_meshes, body_orientations, joints, args):
                 mesh[body] = combined if type(combined) != list else False
             orientation = body_orientations[body]
             joint_position = joints.squeeze()[kin_skel.skel_joints_name.index(body)]
-            mass, com = estimate_segment_bsip(mesh[body], orientation, joint_position)
+            mass, com, inertia = estimate_segment_bsip(mesh[body], joint_position)
             mesh_sip[mesh_name] = {
                 'mesh': mesh[body],
                 'mass': mass,
                 "mass_center": com,
+                'inertia': inertia,
             }
 
         # Remove overlapping meshes
         if args.pipeline == "HIT" and not args.use_skel:
-            mesh_sip = get_inertia_and_update_main_body_mass(mesh_sip, "all", ["AT", "BT", "LT"])
+            mesh_sip = subtract_meshes(mesh_sip, "all", ["AT", "BT", "LT"])
         elif args.pipeline == "HIT" and args.use_skel:
             if mesh_sip["LT"]["mesh"]:
-                mesh_sip = get_inertia_and_update_main_body_mass(mesh_sip, "LT", ["skel"]) # Remove SKEL from the lean/bony tissue
-            mesh_sip = get_inertia_and_update_main_body_mass(mesh_sip, "all", ["AT", "LT", "skel"]) # Remove the lean tissue from the all
+                mesh_sip = subtract_meshes(mesh_sip, "LT", ["skel"]) # Remove SKEL from the lean/bony tissue
+            mesh_sip = subtract_meshes(mesh_sip, "all", ["AT", "LT", "skel"]) # Remove the lean tissue from the all
         elif args.pipeline == "SMPL" and args.use_skel:
-            mesh_sip = get_inertia_and_update_main_body_mass(mesh_sip, "all", ["skel"])
+            mesh_sip = subtract_meshes(mesh_sip, "all", ["skel"])
         elif args.pipeline == "InsideHumans" and args.use_skel:
-            mesh_sip = get_inertia_and_update_main_body_mass(mesh_sip, "musc", ["skel"])
-            mesh_sip = get_inertia_and_update_main_body_mass(mesh_sip, "skin", ["musc", "skel"])
+            mesh_sip = subtract_meshes(mesh_sip, "musc", ["skel"])
+            mesh_sip = subtract_meshes(mesh_sip, "skin", ["musc", "skel"])
         elif args.pipeline == "InsideHumans" and not args.use_skel:
-            mesh_sip = get_inertia_and_update_main_body_mass(mesh_sip, "skin", ["musc"])
+            mesh_sip = subtract_meshes(mesh_sip, "skin", ["musc"])
         elif args.pipeline == "SOMA":
             # Reproduce the validated Week-11 SOMA calculation:
             #
             # remaining outer tissue = skin - muscle - skeleton
             #
             # Muscle and skeleton retain their complete cut volumes.
-            mesh_sip = get_inertia_and_update_main_body_mass(
+            mesh_sip = subtract_meshes(
                 mesh_sip,
                 "skin",
                 ["musc", "skel"],
             )
         elif args.pipeline == "MRI":
-            mesh_sip = get_inertia_and_update_main_body_mass(mesh_sip, "all", ["trabecular_bone", "cortical_bone", "fat", "muscle", "lung"])
+            mesh_sip = subtract_meshes(mesh_sip, "all", ["trabecular_bone", "cortical_bone", "fat", "muscle", "lung"])
         else: # Only the SMPL model, do nothing
-            mesh_sip = get_inertia_and_update_main_body_mass(mesh_sip, "all", [])
+            mesh_sip = subtract_meshes(mesh_sip, "all", [])
 
         # === Factor in the density ===
         for mesh_name, mesh in mesh_sip.items():
@@ -143,11 +142,10 @@ def estimate_bsip(result_meshes, body_orientations, joints, args):
                 mesh['inertia'] *= default_densities[args.pipeline][mesh_name]
 
         # === Sum up the results ===
-        mass = sum([mesh['mass'] for mesh in mesh_sip.values()])
-        com = sum([mesh["mass_center"] * mesh['mass'] for mesh in mesh_sip.values()]) / mass
-        inertia = sum([mesh['inertia'] for mesh in mesh_sip.values()])
+        mass, com, inertia = combine_sips([(mesh['mass'], mesh['mass_center'], mesh['inertia']) for mesh in mesh_sip.values()])
 
-        # Rotate the inertia to the correct orientation - fixed, scipy.spatial.transform.Rotation.apply would only work for vectors
+        # Rotate from the world frame into the segment frame
+        com = orientation.T @ com
         inertia = orientation.T @ inertia @ orientation
 
         result.loc[len(result)] = [body, mass, com, inertia]
@@ -170,53 +168,49 @@ def estimate_bsip(result_meshes, body_orientations, joints, args):
 
 
 
-def estimate_segment_bsip(mesh, orientation, joint_position):
+def estimate_segment_bsip(mesh, joint_position):
     """
-    Estimate the BSIP of a single segment
+    Volume, center of mass and inertia of a single segment mesh (density 1)
     :param mesh: Mesh of the segment
-    :param orientation: Orientation of the segment
     :param joint_position: Position of the joint
-    :return: Densityless: Mass, CoM and Inertia of the segment
+    :return: Volume, CoM relative to the joint, inertia about that CoM. Both are in the world frame;
+        estimate_bsip rotates the final result into the segment frame.
     """
-    if not mesh:
-        return np.array([0]), np.zeros(3)
-    mass = mesh.volume
-    # Rotate the com and inertia to the correct orientation
+    if not mesh or len(mesh.faces) == 0 or abs(mesh.volume) < 1e-12: # Empty or fallback mesh
+        return 0.0, np.zeros(3), np.zeros((3, 3))
+    return mesh.volume, mesh.center_mass - joint_position, np.array(mesh.moment_inertia)
 
-    transform = R.from_matrix(orientation)
-    com = transform.inv().apply(mesh.center_mass - joint_position)
 
-    mesh2 = mesh.copy()
-    mesh2.vertices -= mesh.center_mass
+def shift_inertia(inertia, mass, com, point):
+    """ Parallel axis theorem: inertia about the CoM -> inertia about point, all in the same frame """
+    d = com - point
+    return inertia + mass * (np.dot(d, d) * np.eye(3) - np.outer(d, d))
 
-    return mass, com
 
-def get_inertia_and_update_main_body_mass(mesh_sip, target_mesh, substraction_meshes):
+def combine_sips(sips):
     """
-    Calculate the inertia of the mesh
-    :param mesh_sip: Dictionary of meshes
-    :return: Dictionary of meshes with inertia
+    Combine masses, CoMs and inertias (each about its own CoM); a negative mass removes a part
+    :param sips: List of (mass, mass_center, inertia)
+    :return: Mass, CoM and inertia about the combined CoM
     """
-    complete_com = mesh_sip[target_mesh]["mass_center"].copy()
+    mass = sum(m for m, _, _ in sips)
+    if abs(mass) < 1e-12:
+        return 0.0, np.zeros(3), np.zeros((3, 3))
+    com = sum(m * c for m, c, _ in sips) / mass
+    inertia = sum(shift_inertia(i, m, c, com) for m, c, i in sips)
+    return mass, com, inertia
 
-    # mass_centerpute inertia wrt to the complete CoM for all submeshes
-    submesh_inertia = []
-    for mesh_name, mesh in mesh_sip.items():
-        if mesh_name not in substraction_meshes:
-            continue
-        T = tf.translation_matrix(mesh["mass_center"] - complete_com)
-        if not mesh["mesh"]:
-            mesh['inertia'] = np.zeros((3, 3))
-        else:
-            mesh["inertia"] = trimesh.inertia.transform_inertia(T, mesh["mesh"].moment_inertia,
-                                                                mass=mesh["mass"], parallel_axis=True)
-        submesh_inertia.append(mesh["inertia"])
-    print("DEBUG target_mesh:", target_mesh)
-    print("DEBUG mesh value:", mesh_sip[target_mesh].get("mesh"))
-    print("DEBUG mesh type:", type(mesh_sip[target_mesh].get("mesh")))
-    mesh_sip[target_mesh]["inertia"] = mesh_sip[target_mesh]['mesh'].moment_inertia - sum(submesh_inertia)
-    new_mass = mesh_sip[target_mesh]["mass"] - sum([mesh_sip[k]["mass"] for k in substraction_meshes])
-    mesh_sip[target_mesh]["mass_center"] = (mesh_sip[target_mesh]["mass"] * complete_com - sum([mesh_sip[k]["mass"] * mesh_sip[k]["mass_center"] for k in substraction_meshes])) / new_mass
-    mesh_sip[target_mesh]["mass"] = new_mass
 
+def subtract_meshes(mesh_sip, target_mesh, subtraction_meshes):
+    """
+    Remove the meshes that lie inside the target mesh from it, so that no tissue is counted twice
+    :param mesh_sip: Dictionary of meshes with mass, mass_center and inertia
+    :return: The dictionary, with the target mesh updated
+    """
+    target = mesh_sip[target_mesh]
+    parts = [(target['mass'], target['mass_center'], target['inertia'])]
+    for mesh_name in subtraction_meshes:
+        part = mesh_sip[mesh_name]
+        parts.append((-part['mass'], part['mass_center'], -part['inertia']))
+    target['mass'], target['mass_center'], target['inertia'] = combine_sips(parts)
     return mesh_sip

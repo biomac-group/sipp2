@@ -97,6 +97,13 @@ def main():
         #skel_fit = np.load(os.path.join(args.input_path, 'skel_fit', args.model, 'loose_skel', f'{scan_names[args.model]}_ignored_segments.npz'), allow_pickle=True)
         skel_result = mesh_utils.get_skel_output(os.path.join(args.input_path, 'smpl_fit', args.model, 'loose_skel', f'{scan_names[args.model]}_ignored_segments.npz'), args.gender)
 
+        # Remove the offset that is left after the SKEL fit
+        if args.pipeline in ['SMPL', 'HIT'] and len(smpl_fit['vertices']) == segment.N_SMPL_VERTICES:
+            offset = segment.skel_offset(smpl_fit['vertices'], skel_result['skin_verts'])
+            print(f"Moving SKEL by {np.round(offset * 1000, 1)} mm")
+            for key in ['skin_verts', 'joints', 'skel_verts']:
+                skel_result[key] = skel_result[key] + offset
+
         if args.hull == 'tight':
             smpl_fit_tight = np.load(os.path.join(args.input_path, 'smpl_fit', args.model, 'tight', f'{scan_names[args.model]}_ignored_segments.npz'), allow_pickle=True)
 
@@ -153,12 +160,16 @@ def main():
     if args.pipeline == "HIT":
         # I have 0 trust in HIT's marching cubes, so we bisect everything with the "all" mesh
         import src.bodyscan.slice_mesh_blender as smb
+        from src.bodyscan import clip_mesh
         for mesh_name, mesh in meshes_of_interest.items():
             if mesh_name == "all":
                 continue
             print(f"Cutting {mesh_name} with the all mesh")
             # Cut the mesh with the all mesh
-            cut_mesh = smb.slice_mesh_with_blender(mesh[0], meshes_of_interest["all"][0], "INTERSECT")
+            if mesh_name == "skel": # The bones are open meshes, which manifold3d does not accept
+                cut_mesh = smb.slice_mesh_with_blender(mesh[0], meshes_of_interest["all"][0], "INTERSECT")
+            else: # HIT's tissues intersect themselves; Blender can then lose them or return a wrong volume
+                cut_mesh = clip_mesh.clip_to_skin(mesh[0], meshes_of_interest["all"][0])
             if cut_mesh:
                 meshes_of_interest[mesh_name] = [cut_mesh]
             else:
@@ -169,6 +180,11 @@ def main():
                 new_volume = np.sum([part.volume for part in meshes_of_interest[mesh_name]])
                 print(f"Volume loss for {mesh_name}: {original_volume*1000:.2f} -> {new_volume*1000:.2f} ({(original_volume - new_volume) / original_volume * 100:.2f}%)")
 
+
+    # === Adjust the cut planes next to the arms, if the skin has the SMPL topology ===
+    planes = None
+    if args.pipeline in ['SMPL', 'HIT'] and len(smpl_fit['vertices']) == segment.N_SMPL_VERTICES:
+        planes = segment.adjust_arm_planes(smpl_fit['vertices'], np.asarray(skel_result['joints']).squeeze())
 
     # === Cut meshes ===
     result_meshes = {}
@@ -183,29 +199,15 @@ def main():
             if args.pipeline == "MRI":
                 allow_convex_hull = 'default' if mesh_name == "all" else 'no'
                 result_meshes[mesh_name][body] = segment.cut_segment(body, mesh, skel_result['joints'], try_fix=try_fix, allow_convex_hull=allow_convex_hull, split_first=False, mesh_name = mesh_name)
+            elif args.pipeline == 'HIT' and mesh_name in ['AT', 'BT', 'LT']:
+                result_meshes[mesh_name][body] = clip_mesh.cut_tissue(body, mesh[0], skel_result['joints'], planes=planes)
             else:
-                result_meshes[mesh_name][body] = segment.cut_segment(body, mesh, skel_result['joints'], try_fix=try_fix)
+                result_meshes[mesh_name][body] = segment.cut_segment(body, mesh, skel_result['joints'], try_fix=try_fix, planes=planes)
             
-    # === HIT: Fix windings: all interior meshes are flipped ===
-    if args.pipeline == "HIT":
-        for mesh_name, mesh in result_meshes.items():
-            if mesh_name not in ['all', 'BT', 'skel']:
-                for body in all_bodies:
-                    if body not in mesh:
-                        continue
-                    if type(mesh[body]) != trimesh.Trimesh:
-                        print(f"Mesh {mesh_name} for {body} is not a trimesh, but {type(mesh[body])}")
-                        continue
-                    n_bodies = 2 if body == "lumbar_body" else 1 # Safety cuts results in 1 valid bodies
-                    meshes = result_meshes[mesh_name][body].split(only_watertight=True)
-                    # Sort meshes by volume
-                    meshes = sorted(meshes, key=lambda x: x.volume, reverse=True)
-                    for i in range(len(meshes)):
-                        if i >= n_bodies:
-                            meshes[i].faces = meshes[i].faces[:, ::-1]
-                    result_meshes[mesh_name][body] = trimesh.util.concatenate(meshes)
-                        
-
+    # === Remove pieces of other body parts from the arms and feet ===
+    if args.pipeline != 'MRI':
+        segment.remove_stray_pieces(result_meshes, np.asarray(skel_result['joints']).squeeze(),
+                                    outer_mesh="skin" if args.pipeline == "InsideHumans" else "all")
 
     # === Debug report ===
     if args.debug:

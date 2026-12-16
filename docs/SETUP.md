@@ -6,11 +6,13 @@ The [README](../README.md) has the short version. This page explains each step, 
 
 - Linux x86_64 with:
   - Docker Engine and Docker Compose v2.30 or newer;
-  - `git`, `git-lfs` and Python 3.8+.
+  - `git` and Python 3.8+.
 - About 40 GB of free disk space: the Docker images take about 33 GB and the downloads about 5 GB.
 - An NVIDIA GPU with at least 8 GB of VRAM and the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html). SAM 3D Body, which reconstructs the body from the photo, runs only on CUDA. This step needs the most memory: it peaked at 6.8 GB in our test. The other steps need about 5 GB or less.
 
 Tested on Ubuntu 24.04 with an RTX 4090.
+
+Windows via WSL2 should work but is untested. Clone the repository and run every command inside the WSL2 terminal, not in PowerShell. macOS is not supported, because SAM 3D Body needs an NVIDIA GPU.
 
 ## Setup
 
@@ -19,7 +21,6 @@ Tested on Ubuntu 24.04 with an RTX 4090.
 ```bash
 git clone https://github.com/biomac-group/sipp2.git
 cd sipp2
-git lfs pull
 ```
 
 ### 2. Download the models into `assets/`
@@ -82,7 +83,7 @@ On its first start, the picture service downloads the person-detector and depth-
 To update to a new version:
 
 ```bash
-git pull && git lfs pull
+git pull
 python3 scripts/setup.py
 docker compose up -d --build
 ```

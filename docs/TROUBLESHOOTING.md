@@ -218,6 +218,8 @@ reference/scripts/smpl_generic/vicon_smpl_mapping.py
 reference/data/resources/smpl_faces.npy
 ```
 
+`smpl_faces.npy` is not part of the repository. If it is missing, run `python3 scripts/setup.py install`, which creates it from the SMPL models.
+
 OpenSim environment:
 
 ```bash
@@ -293,6 +295,11 @@ outputs/raw_bsip_values.csv
 ```
 
 Failures such as non-finite mass/CoM/inertia usually indicate a geometry/segmentation problem in the relevant body segment rather than a Redis or web issue.
+
+Two HIT messages come from the step that clips the tissues to the skin (`reference/src/bodyscan/clip_mesh.py`):
+
+- `No module named 'manifold3d'`: the worker image is older than the code. Run `docker compose up -d --build`.
+- `... of the tissue volume is not a closed mesh`: HIT returned a badly broken tissue mesh, and the job stops instead of continuing with missing tissue. Submit the photo again or use another one.
 
 ## 18. Arm values look wrong in Picture HIT/SOMA
 

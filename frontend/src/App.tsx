@@ -531,7 +531,7 @@ function HomePage(props: { onStart: () => void }) {
           <Typography variant="body2" color="text.secondary" paragraph>
             On treadmill walking data of six participants (see Gambietz et al., PLOS ONE 2026), both modes reduced
             the inverse-dynamics residuals at the pelvis by about 15 % (force)
-            and 18 % (moment) with a front photo, compared with a scaled model
+            and 20 % (moment) with a front photo, compared with a scaled model
             with generic inertial parameters. Front and front-oblique photos
             are recommended; avoid pure side views.
           </Typography>

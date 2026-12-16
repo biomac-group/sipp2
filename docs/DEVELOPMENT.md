@@ -183,7 +183,7 @@ private credentials
 local evaluation datasets
 ```
 
-Small binary resources that may be redistributed stay under Git LFS. Never commit licence-restricted models or third-party code (SMPL, SKEL, HIT checkpoints, SMPL-Fitting, SOMA) or participant data; add them to `scripts/setup.py`, `assets/README.md` and [External Assets](EXTERNAL_ASSETS.md) instead.
+Small binary resources that may be redistributed are committed as normal files; the repository does not use Git LFS. Never commit licence-restricted models or third-party code (SMPL, SKEL, HIT checkpoints, SMPL-Fitting, SOMA) or participant data; add them to `scripts/setup.py`, `assets/README.md` and [External Assets](EXTERNAL_ASSETS.md) instead.
 
 Before committing:
 
