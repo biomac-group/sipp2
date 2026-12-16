@@ -785,19 +785,22 @@ def check(args: argparse.Namespace) -> int:
     rep.file(REFERENCE / "data" / "resources" / "unscaled_generic.osim", "data/resources/unscaled_generic.osim")
 
     soma = soma_dir()
-    print(f"SOMA S1 anatomy from SKIM (SOMA_S1_HOST_DIR = {soma}); needed for the SOMA tissue model")
+    print(f"SOMA S1 anatomy from SKIM (SOMA_S1_HOST_DIR = {soma}); optional, only for the SOMA tissue model")
     soma_state = probe(soma)
     if soma_state == "denied":
         rep.warn(str(soma), "not readable by this user, so not verified; Docker may still read it")
-    elif soma_state != "dir":
-        rep.warn(str(soma), "missing: SOMA jobs will fail; HIT and no-tissue jobs still work")
+    elif not any(probe(soma / rel) in ("file", "denied") for rel in SOMA_REQUIRED):
+        # Also an empty folder: Docker creates it when the download is not there.
+        rep.warn(str(soma), "not installed: only SOMA jobs will fail; the worker, HIT and no-tissue jobs do not need it")
     else:
         for rel in SOMA_REQUIRED:
             if rel == SOMA_MODIFIED_SKIN and probe(soma / rel) == "missing":
                 rep.warn(rel, "not part of the SKIM download: SOMA jobs will fail without it, "
                               "see docs/EXTERNAL_ASSETS.md#soma-s1")
-                continue
-            rep.file(soma / rel, rel, f"soma/{rel}")
+            elif probe(soma / rel) == "missing" or is_lfs_pointer(soma / rel):
+                rep.warn(rel, "missing or incomplete: only SOMA jobs will fail")
+            else:
+                rep.file(soma / rel, rel, f"soma/{rel}")
 
     sam3d = sam3d_dir()
     print(f"SAM 3D Body checkpoint (SAM3D_CHECKPOINT_HOST_DIR = {sam3d}); required")
