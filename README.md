@@ -1,5 +1,7 @@
 # SIPP 2.0
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25290620.svg)](https://doi.org/10.5281/zenodo.25290620)
+
 ![From one photo to a 3D body, its tissues and a personalised OpenSim model, with screenshots of the web app](docs/images/overview.png)
 
 ## Setup
@@ -62,6 +64,8 @@ This repository:
     author = {Gambietz, Markus and Shams, Muntaha and Koelewijn, Anne D.},
     title = {{SIPP} 2.0: Personalized musculoskeletal models from monocular images},
     year = {2026},
+    publisher = {Zenodo},
+    doi = {10.5281/zenodo.25290620},
     url = {https://github.com/biomac-group/sipp2},
 }
 ```

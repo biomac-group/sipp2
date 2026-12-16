@@ -9,6 +9,7 @@ authors:
     given-names: Muntaha
   - family-names: Koelewijn
     given-names: Anne D.
+doi: "10.5281/zenodo.25290620"
 repository-code: "https://github.com/biomac-group/sipp2"
 url: "https://github.com/biomac-group/sipp2"
 license: MIT
